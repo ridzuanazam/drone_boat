@@ -47,23 +47,23 @@ A single forward monocular camera on open water faces glare, reflections, floati
 
 ## 3. Trash Storage Fullness Detection (`CHECK_BIN` — Pure Classical CV)
 
-Adding a **LEGO EV3 Medium Motor (`outD`)** as a camera pan turret replaces blind guesswork with direct visual inspection of the collection basket—without adding any extra sensors or training a third ML model.
+Adding a **LEGO EV3 Medium Motor (`outC`)** as a camera pan turret replaces blind guesswork with direct visual inspection of the collection basket—without adding any extra sensors or training a third ML model.
 
 ### Hardware & Ribbon Cable Protection
-- **Boot Hard-Stop Homing:** Mount a fixed LEGO beam stop at `0°` (dead-ahead forward). At startup, `ev3dev` gently rotates `outD` at low torque (`20%` power) until motor stall against the hard stop, resets encoder `pan_deg = 0`, and backs off `2°` for tension-free alignment.
+- **Boot Hard-Stop Homing:** Mount a fixed LEGO beam stop at `0°` (dead-ahead forward). At startup, `ev3dev` gently rotates `outC` at low torque (`20%` power) until motor stall against the hard stop, resets encoder `pan_deg = 0`, and backs off `2°` for tension-free alignment.
 - **Fixed Two-Position Stops Only:** The camera head only switches between two fixed stops: **`0°` (Front forward view)** and **`+180°` (Back bin inspection)**, reversing back to `0°`. Intermediate side angles and continuous $360^\circ$ rotation are forbidden in software so the CSI-2 ribbon cable never twists or snaps.
 
 ### `CHECK_BIN` Execution Protocol (Pure Classical CV Fill-Ratio)
 1. **Trigger Cadence:** Enter `CHECK_BIN` automatically after every **`K = 2` (or `3`)** completed `COLLECT` cycles, OR immediately if a `COLLECT` cycle experiences a conveyor encoder back-pressure stall.
 2. **Safe Stop Pre-Condition:** Only start pan if the boat is in verified open water ($\bar{w}_C \ge 0.85$). Command `throttle = 0`, `yaw_rate = 0`, `conveyor = OFF` and wait `0.4 s` for settle.
-3. **Inspection:** Pan `outD` to `+180°` (facing rear basket), wait `0.3 s` settle, capture 3 frames.
+3. **Inspection:** Pan `outC` to `+180°` (facing rear basket), wait `0.3 s` settle, capture 3 frames.
 4. **Matte Liner HSV Occlusion Test:** The collection basket interior is lined/painted a solid high-contrast matte color (e.g., **matte bright yellow** or **matte black**):
    - Crop fixed **Basket Interior ROI** (`x_min, y_min, x_max, y_max`).
    - Convert to HSV and count pixels matching the calibrated empty-liner HSV range (`[H_min..H_max, S_min..S_max, V_min..V_max]`).
    - Compute occlusion:
      $$\text{occluded\_pct} = 1 - \frac{\text{count}(\text{pixel} \in \text{HSV}_{\text{liner}})}{\text{area}(\text{ROI}_{\text{basket}})}$$
    - **Decision:** If median `occluded_pct > 0.70` across 3 frames → set **`BIN_FULL = True`**; else `BIN_FULL = False`.
-5. **Mandatory Return to `0°`:** Command `outD` back to `0°`. Verify `abs(pan_deg) <= 3°` within `3.0 s` before any thrust motor may run. (Failure triggers `FAIL_SAFE_HALT`—never drive blind!)
+5. **Mandatory Return to `0°`:** Command `outC` back to `0°`. Verify `abs(pan_deg) <= 3°` within `3.0 s` before any thrust motor may run. (Failure triggers `FAIL_SAFE_HALT`—never drive blind!)
 
 ---
 
@@ -132,9 +132,9 @@ The 10 Hz Pi 5 decision loop evaluates rules strictly in **descending priority o
 | **`R09`** | `P3` | `RETURN_HOME` | `apriltag_id0_locked == True` AND `d_tag > 1.5m` | Stay **`RETURN_HOME`**: Visual servo yaw to tag center (`e_x`), `throttle=0.30` |
 | **`R10`** | `P3` | `RETURN_HOME` | `apriltag_id0_locked == False` AND `return_timer <= 45s` | Stay **`RETURN_HOME`**: Cruise toward `home_bearing` (`throttle=0.35`, `pan_deg=0°`), gentle `±35°` hull yaw scan every `6s` |
 | **`R11`** | `P3` | `RETURN_HOME` | `return_timer > 45s` without AprilTag lock | → **`DOCK_WAIT` (`HOLD_WAIT`)**: Stop motors safely, alert operator `TAG NOT FOUND — TAKE MANUAL` |
-| **`R12`** | `P4` | `COLLECT` (done) | `collect_timer >= 5.0s` AND (`collect_count % K == 0` OR `conveyor_stall_flag`) AND `w_C >= 0.85` | → **`CHECK_BIN`**: `throttle=0, conveyor=0`, wait `0.4s` → pan `outD +180°` → sample 3 frames |
-| **`R13`** | `P4` | `CHECK_BIN` | `occluded_pct > 0.70` (median of 3 frames) | Pan `outD` to `0°` (`verify ±3°`), set `bin_full=True` → **`RETURN_HOME`** |
-| **`R14`** | `P4` | `CHECK_BIN` | `occluded_pct <= 0.70` (median of 3 frames) | Pan `outD` to `0°` (`verify ±3°`), set `bin_full=False` → **`SEARCH`** |
+| **`R12`** | `P4` | `COLLECT` (done) | `collect_timer >= 5.0s` AND (`collect_count % K == 0` OR `conveyor_stall_flag`) AND `w_C >= 0.85` | → **`CHECK_BIN`**: `throttle=0, conveyor=0`, wait `0.4s` → pan `outC +180°` → sample 3 frames |
+| **`R13`** | `P4` | `CHECK_BIN` | `occluded_pct > 0.70` (median of 3 frames) | Pan `outC` to `0°` (`verify ±3°`), set `bin_full=True` → **`RETURN_HOME`** |
+| **`R14`** | `P4` | `CHECK_BIN` | `occluded_pct <= 0.70` (median of 3 frames) | Pan `outC` to `0°` (`verify ±3°`), set `bin_full=False` → **`SEARCH`** |
 | **`R15`** | `P5` | `APPROACH` | Tracked `trash` box enters intake (`y2 > 0.82H` AND `abs(e_x) < 0.22`) | → **`COLLECT`**: Lock gyro heading (`yaw=0`), `throttle=0.22`, `conveyor=1` for `5.0s` |
 | **`R16`** | `P5` | `COLLECT` | `collect_timer >= 5.0s` AND `(collect_count % K != 0)` | Increment `collect_count`, `conveyor=0` → **`SEARCH`** |
 | **`R17`** | `P5` | `COLLECT` (EV3 local 50 Hz) | `conveyor_rpm < 0.25 * target` for `0.6s` | Reverse conveyor `60%` for `0.8s` (max `2×`), else flag `conveyor_fault` |

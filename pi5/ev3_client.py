@@ -31,6 +31,7 @@ class EV3Client:
             "throttle": 0.0,
             "yaw_rate": 0.0,
             "conveyor": 0,
+            "conveyor_speed": 0.85,
             "pan_deg": 0.0,
             "gyro_reset": False,
         }
@@ -79,6 +80,7 @@ class EV3Client:
         throttle: float | None = None,
         yaw_rate: float | None = None,
         conveyor: int | None = None,
+        conveyor_speed: float | None = None,
         pan_deg: float | None = None,
         gyro_reset: bool | None = None,
     ) -> None:
@@ -91,6 +93,8 @@ class EV3Client:
                 self._cmd["yaw_rate"] = max(-1.0, min(1.0, float(yaw_rate)))
             if conveyor is not None:
                 self._cmd["conveyor"] = max(-1, min(1, int(conveyor)))
+            if conveyor_speed is not None:
+                self._cmd["conveyor_speed"] = max(0.20, min(1.0, float(conveyor_speed)))
             if pan_deg is not None:
                 self._cmd["pan_deg"] = 180.0 if float(pan_deg) >= 90.0 else 0.0
             if gyro_reset is not None:

@@ -19,6 +19,7 @@ class AutoCommand:
     throttle: float = 0.0
     yaw_rate: float = 0.0
     conveyor: int = 0
+    conveyor_speed: float = 0.85
     pan_deg: float = 0.0
     fsm_state: str = "STANDBY"
     status_text: str = "No AI model loaded"

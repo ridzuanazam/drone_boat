@@ -1,149 +1,106 @@
-# Phase 1 Installation, Wiring & Execution Guide (Pi 5 + LEGO EV3)
+# Waste Drone Boat — Simple Startup & Setup Guide
 
 **Related Nodes:** [[00-PROJECT-BLUEPRINT]] | [[02-FSM-CONTROL-SPEC]] | [[03-PHASED-WORKFLOW-ROADMAP]] | [[04-OPERATIONAL-RULES-AND-RECOVERY]] | [[PROJECTS]]  
-**Date:** 2026-12-03
+**Date:** 2026-12-09
 
 ---
 
-## 1. File Transfer Map (Windows PC → EV3 & Raspberry Pi 5)
+## 1. Quick Start (Every Time You Run the Boat)
 
-Only transfer runtime code—**do not** copy the Windows `.venv/`, `tests/`, or Windows-frozen `requirements.txt`, because the Pi 5 and EV3 run ARM Linux.
+1. **Power on** the **EV3** (motor battery) and **Pi 5** (5V/5A USB-C power bank), and keep the boat **still for 2 seconds**.
+2. **Terminal 1 — Start the EV3 Motor Daemon** (from Pi 5 terminal or VS Code):
+   ```bash
+   ssh robot@10.42.0.2
+   python3 ev3_daemon.py --host 0.0.0.0 --port 5005
+   ```
+   *(Default EV3 password: `maker`. Wait until you see `EV3 daemon listening on udp://0.0.0.0:5005`.)*
+3. **Terminal 2 — Start the Pi 5 Web Cockpit** (run from your project folder on Pi 5, e.g. `~/dev/drone_boat`):
+   ```bash
+   cd ~/dev/drone_boat
+   EV3_HOST=10.42.0.2 .venv/bin/python -m uvicorn pi5.server:app --host 0.0.0.0 --port 8000
+   ```
+4. **Open the Cockpit in Your Browser:**
+   - Find the Pi 5's Wi-Fi IP with `hostname -I`, then open **`http://<pi-ip>:8000`** (or **`http://localhost:8000`** in VS Code Remote-SSH).
+   - Confirm **`EV3 LINKED`** is green → tap **Settings → `Zero Gyro`** → drive with joystick / `WASD`, adjust **CONVEYOR** (`REV`/`OFF`/`FWD`) + **SPEED** slider (`20%–100%`), flip **CAMERA VIEW** (`FRONT` / `BACK` gentle sweep), and hit **`E-STOP`** (or `Spacebar`) anytime to stop all motors.
 
-| Source (Windows PC) | Destination Device | Destination Path |
+---
+
+## 2. EV3 Wiring Table
+
+Keep the **Pi 5 battery (Rail A)** and **EV3 battery (Rail B)** completely separate — only the USB data cable connects them.
+
+| EV3 Port | Hardware | Function |
 | :--- | :--- | :--- |
-| `ev3/ev3_daemon.py` | **LEGO EV3 (`ev3dev`)** | `/home/robot/ev3_daemon.py` |
-| `pi5/` (entire folder, including `pi5/static/`) | **Raspberry Pi 5 (8GB)** | `~/waste-drone-boat/pi5/` |
-
-### Example `scp` Transfer from Windows PowerShell
-```powershell
-# 1. Copy Pi 5 folder to Raspberry Pi 5 (replace <pi-user> and <pi-ip>)
-scp -r "c:\Users\ASUS\ai-os\projects\waste-drone-boat\pi5" <pi-user>@<pi-ip>:~/waste-drone-boat/
-
-# 2. Copy EV3 daemon to LEGO EV3 (default ev3dev user is 'robot')
-scp "c:\Users\ASUS\ai-os\projects\waste-drone-boat\ev3\ev3_daemon.py" robot@10.42.0.2:/home/robot/
-```
+| **`outA`** | Large Motor | **Right Hull** thrust |
+| **`outD`** | Large Motor | **Left Hull** thrust |
+| **`outB`** | Large Motor | **Central Conveyor** belt (speed adjustable `20%–100%`) |
+| **`outC`** | Medium Motor | **Camera Pan** (`0°` Front / `180°` Back gentle turn) |
+| **`in1`** | Gyro Sensor | Boat heading & drift check |
 
 ---
 
-## 2. LEGO EV3 (`ev3dev`) Setup, Wiring & Execution
+## 3. One-Time Setup (Skip if Already Configured)
 
-### A. Port Wiring & Isolated Power
-Keep the EV3 motor battery completely separate from the Pi 5's 5V/5A USB-C power bank (only the USB data cable connects them).
+### A. EV3 Network (`ev3dev` Screen)
+1. **Wireless and Networks → Tethering → Gadget:** set **OFF** *(otherwise USB uses `192.168.0.1` instead of `10.42.0.2`)*.
+2. **All Network Connections → Wired (`usb0`) → IPv4 → Manual:**
+   - **IP Address:** `10.42.0.2`
+   - **Netmask:** `255.255.255.0`
+   - **Gateway:** `10.42.0.1`
+3. Click **Connect**.
 
-| EV3 Port | Connected Hardware | Notes |
-| :--- | :--- | :--- |
-| **`outA`** | Left Hull Thrust Large Motor | Differential drive left |
-| **`outB`** | Right Hull Thrust Large Motor | Differential drive right |
-| **`outC`** | Central Conveyor Large Motor | Belt drive + jam-reverse encoder monitor |
-| **`outD`** | Camera Pan Medium Motor | Mount LEGO `0°` forward hard-stop; fixed two-position `0°` Front / `180°` Back flip (verify CSI ribbon slack across `[0°, +180°]`) |
-| **`in1`** | LEGO EV3 Gyro Sensor | Keep the boat completely still during the first 2 s of startup |
-
-### B. Packages Required on EV3
-Official `ev3dev` images already include Python 3 and `python3-ev3dev2`. Verify (or install if missing):
+### B. Pi 5 USB Link & Packages
+Run on the Pi 5:
 ```bash
-python3 -c "import ev3dev2; print('ev3dev2 OK')"
-# If missing:
-sudo apt-get update && sudo apt-get install -y python3-ev3dev2
-```
+# 1. Configure usb0 for EV3 without hijacking Wi-Fi internet/DNS
+sudo nmcli con delete ev3-usb 2>/dev/null || true
+sudo nmcli con add type ethernet ifname usb0 con-name ev3-usb \
+  ipv4.method manual ipv4.addresses 10.42.0.1/24 \
+  ipv4.never-default yes ipv4.ignore-auto-dns yes \
+  connection.autoconnect-priority 100
+sudo nmcli con up ev3-usb
+ping -c 3 10.42.0.2
 
-### C. Static USB Ethernet (`10.42.0.2`)
-1. Connect the EV3 mini-USB port to a Pi 5 USB-A port.
-2. On the EV3 brick screen: **Wireless and Networks → All Network Connections → Wired (`usb0`) → IPv4 → Manual** → IP `10.42.0.2`, Netmask `255.255.255.0`.
-
-### D. Command to Run on EV3
-> [!IMPORTANT]
-> Keep the catamaran completely stationary for 2 seconds when starting `ev3_daemon.py` so the Gyro passes its boot drift check (`|rate| <= 1°/s`). Also allow ~1 second for the `outD` pan turret to gently seek its `0°` mechanical hard-stop.
-
-```bash
-cd /home/robot
-python3 ev3_daemon.py --host 0.0.0.0 --port 5005
-```
-
----
-
-## 3. Raspberry Pi 5 (8GB + Pi AI Camera) Setup & Execution
-
-### A. System Packages & Camera Verification
-Raspberry Pi OS (`Bookworm` or `Trixie`) manages `picamera2` and the Sony IMX500 firmware at the OS level via `apt`. Installing them via `apt` avoids broken wheel builds on ARM64:
-```bash
+# 2. Install Pi AI Camera (IMX500) OS packages & verify camera
 sudo apt-get update
 sudo apt-get install -y python3-picamera2 imx500-all network-manager
-```
-
-Verify the Pi AI Camera is detected over CSI-2:
-```bash
 rpicam-hello --list-cameras
-```
 
-### B. Python Virtual Environment (`uv` Recommended)
-Because `picamera2` and `libcamera` live in the OS's system Python site-packages, you **must** pass `--system-site-packages` when creating `.venv` so the virtual environment can import `picamera2` while keeping FastAPI/Uvicorn cleanly isolated.
-
-#### Option A — Using `uv` (Recommended)
-```bash
-# Install uv once if not already installed
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-cd ~/waste-drone-boat
-uv venv --system-site-packages .venv
-uv pip install --python .venv/bin/python fastapi "uvicorn[standard]" pillow websockets
-```
-
-#### Option B — Using Built-In `python3 -m venv`
-```bash
-cd ~/waste-drone-boat
+# 3. Create .venv with access to system picamera2 and install Python deps
+cd ~/dev/drone_boat
 python3 -m venv --system-site-packages .venv
 .venv/bin/pip install fastapi "uvicorn[standard]" pillow websockets
 ```
 
-### C. USB Link (`10.42.0.1`) & Wi-Fi Hotspot (`waste-boat-ap`)
-1. **Static IP for EV3 USB Link** (check interface name with `ip addr`, usually `usb0` or `eth1`):
-   ```bash
-   sudo nmcli con add type ethernet ifname usb0 con-name ev3-usb ipv4.method manual ipv4.addresses 10.42.0.1/24
-   sudo nmcli con up ev3-usb
-   ping -c 3 10.42.0.2
-   ```
-2. **Standalone Wi-Fi Hotspot** (zero internet needed at the lake or pool):
-   ```bash
-   sudo nmcli device wifi hotspot ifname wlan0 ssid "waste-boat-ap" password "wastedrone"
-   hostname -I
-   ```
-   *(Note the hotspot IP printed by `hostname -I`, typically `10.42.0.1` or `10.42.1.1`.)*
-
-### D. Command to Run on Raspberry Pi 5
-Run `uvicorn` as a module pointing to **`pi5.server:app`** from inside `~/waste-drone-boat/` (do **not** run `python3 pi5/server.py` directly, because `pi5` uses package-relative imports and `uvicorn` serves the ASGI WebSocket + MJPEG endpoints).
-
-`CameraService` automatically selects the Sony **`imx500`** sensor via `Picamera2.global_camera_info()` (refusing USB webcams) and configures `BGR888` so frames arrive in `[R, G, B]` channel order for Pillow JPEG streaming and TensorFlow inference:
-
+### C. Copy Updated Code to Pi 5 & EV3
+Do **not** copy Windows `.venv/` or `tests/`:
+```powershell
+# From Windows PowerShell -> Pi 5
+scp -r "c:\Users\ASUS\ai-os\projects\waste-drone-boat\pi5" <pi-user>@<pi-ip>:~/dev/drone_boat/
+scp "c:\Users\ASUS\ai-os\projects\waste-drone-boat\ev3\ev3_daemon.py" <pi-user>@<pi-ip>:~/dev/drone_boat/ev3/
+```
 ```bash
-cd ~/waste-drone-boat
-EV3_HOST=10.42.0.2 .venv/bin/python -m uvicorn pi5.server:app --host 0.0.0.0 --port 8000
+# From Pi 5 -> EV3 (note the leading slash in :/home/robot/)
+cd ~/dev/drone_boat
+scp ev3/ev3_daemon.py robot@10.42.0.2:/home/robot/
 ```
 
-Optional camera environment variables (defaults shown):
-- `CAMERA_MODEL=imx500` — Target CSI sensor model name matched in `Picamera2.global_camera_info()`.
-- `CAMERA_NUM` — Explicit Picamera2 camera index override (unset = auto-detect `imx500`).
-- `CAMERA_FPS=15.0` — Live MJPEG capture rate in Hz.
-- `IMX500_RPK_PATH` — Optional path to a compiled Sony `.rpk` model (for Phase 2/3 on-sensor NPU inference).
+### D. Offline Wi-Fi Hotspot (For Lake / Pool Without Router)
+```bash
+sudo nmcli device wifi hotspot ifname wlan0 ssid "waste-boat-ap" password "wastedrone"
+hostname -I
+```
+Connect your phone/laptop to **`waste-boat-ap`** (password `wastedrone`) and open `http://<pi-hotspot-ip>:8000`.
 
 ---
 
-## 4. Lake / Pool Startup Cheat Sheet
+## 4. Quick Troubleshooting
 
-1. **Power On:** Boot EV3 (Rail B) and Pi 5 (Rail A) with the boat stationary on flat ground/water.
-2. **Start EV3:** Run `python3 ev3_daemon.py --host 0.0.0.0 --port 5005` on EV3.
-3. **Start Pi 5:** Run `EV3_HOST=10.42.0.2 .venv/bin/python -m uvicorn pi5.server:app --host 0.0.0.0 --port 8000` on Pi 5.
-4. **Connect Phone / Laptop:** Join Wi-Fi **`waste-boat-ap`** and open **`http://<pi-hotspot-ip>:8000`** in Chrome/Safari.
-5. **Drive & Record:** Verify **`EV3 LINKED`**, tap **`Zero Gyro`**, steer via touch joystick (or laptop `WASD`), select **`LAKE`/`POOL`** + **`TRASH`/`SHORE`/`EMPTY`**, tap **`START REC`** / **`STOP REC`**, and download ZIPs when finished.
-
----
-
-## 5. Quick Troubleshooting
-
-| Symptom | Likely Cause | Fix |
-| :--- | :--- | :--- |
-| `RuntimeError: picamera2 is required` | `.venv` was created without `--system-site-packages` or `python3-picamera2` is missing | Recreate `.venv` with `uv venv --system-site-packages .venv` and install `python3-picamera2` via `apt` |
-| `Raspberry Pi AI Camera (imx500) not found` | CSI-2 ribbon cable unseated or `imx500-all` firmware missing | Power off, reseat CSI-2 ribbon on Pi 5 + AI Camera, run `sudo apt-get install -y imx500-all`, and verify `rpicam-hello --list-cameras` shows `imx500` |
-| Web UI badge stays **`EV3 WAIT`** | EV3 daemon isn't running or USB IP mismatch | Confirm `ev3_daemon.py` is running and `ping 10.42.0.2` succeeds from Pi 5 |
-| State pill turns **`WATCHDOG HALT`** | Phone/laptop browser lost Wi-Fi > 1.5 s (or backgrounded tab throttled JS timer) | Keep browser screen awake while driving; reconnect to `waste-boat-ap` |
-| State pill stuck on **`E-STOP`** | Operator tapped `E-STOP` or pressed `Spacebar` | Tap **`RESET E-STOP`** once safe to resume |
-| Camera turret hits cable on `+180°` | Mechanical `0°` hard-stop shifted or ribbon cable too short | Power off, re-route CSI ribbon loop, and verify free `[0°, +180°]` Front-to-Back slack by hand |
+| Problem | Fix |
+| :--- | :--- |
+| `SyntaxError` on EV3 | Run **`python3`**, not `python` (`ev3dev` runs Python 3.5.3). |
+| `ping 10.42.0.2` fails | Turn **Gadget Tethering OFF** on EV3, verify `Wired` shows **Connected** at `10.42.0.2`, and run `sudo nmcli con up ev3-usb` on Pi 5. |
+| `pip install` fails DNS | Re-run the `nmcli con add ... ipv4.never-default yes ipv4.ignore-auto-dns yes` command so `usb0` doesn't steal Wi-Fi routing. |
+| `DeviceNotFound: outA` | Push the motor RJ12 plug firmly into EV3 port `A` (Right), `D` (Left), `B` (Conveyor), `C` (Pan), `1` (Gyro). |
+| Badge stays **`EV3 WAIT`** | Make sure `ev3_daemon.py` is running on the EV3 and `ping 10.42.0.2` works. |
+| **`WATCHDOG HALT`** | Browser lost Wi-Fi or slept for `> 1.5 s` — keep browser screen awake while driving. |

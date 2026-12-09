@@ -36,7 +36,7 @@
         </mxCell>
 
         <!-- Zone 2 Nodes -->
-        <mxCell id="pi_cam" value="&lt;b&gt;Pi AI Camera (Sony IMX500)&lt;/b&gt;&lt;br&gt;On-Sensor INT8 NPU (on outD Turret)&lt;br&gt;Model A: Trash Detector (.rpk)&lt;br&gt;&amp;ge; 20 FPS | 30–40 cm mount, 15–20&amp;deg; pitch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="pi_cam" value="&lt;b&gt;Pi AI Camera (Sony IMX500)&lt;/b&gt;&lt;br&gt;On-Sensor INT8 NPU (on outC Turret)&lt;br&gt;Model A: Trash Detector (.rpk)&lt;br&gt;&amp;ge; 20 FPS | 30–40 cm mount, 15–20&amp;deg; pitch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="385" y="125" width="250" height="105" as="geometry"/>
         </mxCell>
         <mxCell id="pi_web" value="&lt;b&gt;Wi-Fi AP + FastAPI Server&lt;/b&gt;&lt;br&gt;Hotspot: waste-boat-ap&lt;br&gt;WebSocket Control + MJPEG HUD&lt;br&gt;2–5 FPS Dataset Clip Saver" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4F46E5;fontSize=12;" vertex="1" parent="1">
@@ -59,19 +59,19 @@
         </mxCell>
 
         <!-- Zone 3 Nodes -->
-        <mxCell id="ev3_daemon" value="&lt;b&gt;ev3dev 50 Hz Control Daemon&lt;/b&gt;&lt;br&gt;- Differential Mixer (L/R Thrust) + Gyro PID&lt;br&gt;- Boot Stationary Gyro Drift Check (&amp;le;1&amp;deg;/s)&lt;br&gt;- outD Bounded Pan Control + Hard-Stop Home&lt;br&gt;- Conveyor &amp;amp; Prop Stall Reflex + 1.0s Watchdog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF08A;strokeColor=#CA8A04;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="ev3_daemon" value="&lt;b&gt;ev3dev 50 Hz Control Daemon&lt;/b&gt;&lt;br&gt;- Differential Mixer (L/R Thrust) + Gyro PID&lt;br&gt;- Boot Stationary Gyro Drift Check (&amp;le;1&amp;deg;/s)&lt;br&gt;- outC Bounded Pan Control + Hard-Stop Home&lt;br&gt;- Conveyor &amp;amp; Prop Stall Reflex + 1.0s Watchdog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF08A;strokeColor=#CA8A04;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1045" y="125" width="380" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="ev3_m_left" value="&lt;b&gt;Left Large Motor (outA)&lt;/b&gt;&lt;br&gt;Left Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="ev3_m_left" value="&lt;b&gt;Left Large Motor (outD)&lt;/b&gt;&lt;br&gt;Left Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1030" y="310" width="190" height="70" as="geometry"/>
         </mxCell>
-        <mxCell id="ev3_m_right" value="&lt;b&gt;Right Large Motor (outB)&lt;/b&gt;&lt;br&gt;Right Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="ev3_m_right" value="&lt;b&gt;Right Large Motor (outA)&lt;/b&gt;&lt;br&gt;Right Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1250" y="310" width="190" height="70" as="geometry"/>
         </mxCell>
-        <mxCell id="ev3_m_conv" value="&lt;b&gt;Conveyor Large Motor (outC)&lt;/b&gt;&lt;br&gt;Center Belt + Jam Reverse" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="ev3_m_conv" value="&lt;b&gt;Conveyor Large Motor (outB)&lt;/b&gt;&lt;br&gt;Center Belt + Jam Reverse" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1030" y="425" width="190" height="70" as="geometry"/>
         </mxCell>
-        <mxCell id="ev3_m_pan" value="&lt;b&gt;Camera Pan Motor (outD)&lt;/b&gt;&lt;br&gt;Medium Motor Turret&lt;br&gt;Fixed Stops: 0&amp;deg; Front / +180&amp;deg; Back" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4338CA;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="ev3_m_pan" value="&lt;b&gt;Camera Pan Motor (outC)&lt;/b&gt;&lt;br&gt;Medium Motor Turret&lt;br&gt;Fixed Stops: 0&amp;deg; Front / +180&amp;deg; Back" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4338CA;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1250" y="425" width="190" height="70" as="geometry"/>
         </mxCell>
         <mxCell id="ev3_gyro" value="&lt;b&gt;EV3 Gyro Sensor (in1)&lt;/b&gt;&lt;br&gt;Yaw Angle, Turn Rate &amp;amp; Drift Gate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontSize=11;" vertex="1" parent="1">

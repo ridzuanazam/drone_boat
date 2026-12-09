@@ -9,6 +9,7 @@
     throttle: 0,
     yaw_rate: 0,
     conveyor: 0,
+    conveyorSpeed: Math.max(20, Math.min(100, Number(localStorage.getItem("boat.conveyorSpeed")) || 85)),
     pan_deg: 0,
     domain: "LAKE",
     scenario: "TRASH",
@@ -36,6 +37,8 @@
   const hudCrpm = document.getElementById("hud-crpm");
   const valThrottle = document.getElementById("val-throttle");
   const valYaw = document.getElementById("val-yaw");
+  const convSpeedSlider = document.getElementById("conv-speed-slider");
+  const valConvSpeed = document.getElementById("val-conv-speed");
 
   const btnQuickRec = document.getElementById("btn-quick-rec");
   const btnEstop = document.getElementById("btn-estop");
@@ -77,6 +80,9 @@
 
   function connectWs() {
     ws = new WebSocket(`${wsProto}//${location.host}/ws/control`);
+    ws.addEventListener("open", () => {
+      sendWs({ conveyor_speed: Number((state.conveyorSpeed / 100).toFixed(2)) });
+    });
     ws.addEventListener("message", (evt) => {
       const msg = JSON.parse(evt.data);
       if (msg.type === "pong" && msg.client_ts) {
@@ -129,6 +135,9 @@
       valThrottle.textContent = Number(t.cmd.throttle || 0).toFixed(2);
       valYaw.textContent = Number(t.cmd.yaw_rate || 0).toFixed(2);
       setActiveInGroup("data-conv", Number(t.cmd.conveyor || 0));
+      if (typeof t.cmd.conveyor_speed === "number") {
+        syncConveyorSlider(Math.round(t.cmd.conveyor_speed * 100), false);
+      }
       setActiveInGroup("data-pan", Number(t.cmd.pan_deg || 0) >= 90 ? 180 : 0);
     }
 
@@ -390,6 +399,9 @@
       sendWs({ action: "estop" });
       return;
     }
+    if (e.target && e.target.tagName === "INPUT" && k.startsWith("arrow")) {
+      return;
+    }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
       e.preventDefault();
       if (!pressedKeys.has(k)) {
@@ -427,13 +439,44 @@
     sendWs({ mode: nextMode });
   });
 
+  // Conveyor Speed Slider (20%..100%)
+  function syncConveyorSlider(pct, send = false) {
+    const clamped = Math.max(20, Math.min(100, Math.round(Number(pct) || 85)));
+    state.conveyorSpeed = clamped;
+    localStorage.setItem("boat.conveyorSpeed", String(clamped));
+    if (convSpeedSlider) {
+      convSpeedSlider.value = String(clamped);
+      convSpeedSlider.setAttribute("aria-valuetext", `${clamped}%`);
+      convSpeedSlider.style.setProperty("--attr-min", convSpeedSlider.min || "20");
+      convSpeedSlider.style.setProperty("--attr-max", convSpeedSlider.max || "100");
+      convSpeedSlider.style.setProperty("--control-value", String(clamped));
+    }
+    if (valConvSpeed) {
+      valConvSpeed.textContent = `${clamped}%`;
+    }
+    if (send) {
+      const payload = { conveyor_speed: Number((clamped / 100).toFixed(2)) };
+      if (state.mode === "AUTO") payload.mode = "MANUAL";
+      sendWs(payload);
+    }
+  }
+
+  if (convSpeedSlider) {
+    convSpeedSlider.addEventListener("input", () => {
+      syncConveyorSlider(Number(convSpeedSlider.value), true);
+    });
+  }
+
   // Segmented Hardware Controls (Conveyor, Pan, Domain, Scenario)
   document.querySelectorAll("[data-conv]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const val = Number(btn.getAttribute("data-conv"));
       state.conveyor = val;
       setActiveInGroup("data-conv", val);
-      const payload = { conveyor: val };
+      const payload = {
+        conveyor: val,
+        conveyor_speed: Number((state.conveyorSpeed / 100).toFixed(2)),
+      };
       if (state.mode === "AUTO") payload.mode = "MANUAL";
       sendWs(payload);
     });
@@ -645,6 +688,7 @@
   applyControlType(state.controlType);
   applyVideoFit(state.videoFit);
   applyThemeVariant(state.themeVariant);
+  syncConveyorSlider(state.conveyorSpeed, false);
 
   setInterval(() => {
     sendWs({ type: "ping", client_ts: performance.now() });

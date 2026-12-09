@@ -20,7 +20,7 @@ The boat operates under a strict **subsumption priority stack** running at **10 
 4. **Priority 3 — `RETURN_HOME` → `DOCK_WAIT` (Autonomous Homing):**
    - Triggered by `BIN_FULL`, EV3 low battery ($<6.8\text{ V}$), or operator `RETURN_HOME` button; uses gyro bearing + A3 AprilTag (`36h11`, ID `0`) to stop at `~1.5 m` standoff (`DOCK_WAIT`).
 5. **Priority 4 — `CHECK_BIN` (Visual Basket Inspection):**
-   - Runs every `K = 2–3` `COLLECT` cycles (or on conveyor back-pressure stall) in safe open water ($\bar{w}_C \ge 0.85$): pans `outD` `+180°` and checks HSV matte-liner occlusion (`>70%` → `BIN_FULL`).
+   - Runs every `K = 2–3` `COLLECT` cycles (or on conveyor back-pressure stall) in safe open water ($\bar{w}_C \ge 0.85$): pans `outC` `+180°` and checks HSV matte-liner occlusion (`>70%` → `BIN_FULL`).
 6. **Priority 5 — `COLLECT` (Blind-Feed Conveyor Pickup):**
    - Runs a deterministic 5.0-second intake sequence once a tracked target enters the blind-spot intake zone just in front of the conveyor.
 7. **Priority 6 — `APPROACH` (Visual Servoing to Target):**
@@ -68,7 +68,7 @@ To prevent coastal trash from pulling the boat into the bank:
 | **`SEARCH`** | `AUTO` active, $\bar{w}_C \ge 0.82$, no valid trash target | Gyro-stabilized 8 s cruise (`throttle = 0.35`, `pan_deg = 0°`, `conveyor = OFF`) alternating with `2.5 s` `±35°` hull yaw scan; `-72 dBm` RSSI soft turn-back | Valid `trash` target (`box_w <= max_intake_w`) persists $\ge 3$ frames → `APPROACH`; shore/blob/canopy → `AVOID_SHORE` |
 | **`APPROACH`** | Valid in-water `trash` target locked by IoU/centroid tracker | Visual servoing: steering error $e_x = \frac{x_c - W/2}{W/2}$ drives `yaw_rate = Kp * e_x`; throttle `0.25–0.45`; `pan_deg = 0°` | Intake zone ($y_2 > 0.82H$, $|e_x| < 0.22$) → `COLLECT`; oversized/lost $>1.5\text{ s}$ → `SEARCH`; shore → `AVOID_SHORE` |
 | **`COLLECT`** | Target reached intake zone ($y_2 > 0.82H$, centered) | **Tunable `5.0–7.0 s` Blind-Feed Window** (tuned to **36 in / 91.4 cm** hull conveyor length): Lock EV3 Gyro heading (`yaw_rate = 0`), creep (`throttle = 0.22`), `conveyor = ON (100%)`. EV3 monitors jam | `timer >= T_collect` (`5.0–7.0s`) & `count % K == 0` → `CHECK_BIN`; else → `SEARCH`; shore → `AVOID_SHORE` |
-| **`CHECK_BIN`** | Every `K=2..3` `COLLECT` cycles (or conveyor stall) with $\bar{w}_C \ge 0.85$ | Stop (`throttle = 0`, `conveyor = OFF`), pan `outD +180°`, measure HSV matte-liner occlusion across 3 frames, pan back to `0°` (`±3°`) | `occluded_pct > 70%` → `RETURN_HOME`; `<= 70%` → `SEARCH`; pan fault → `FAIL_SAFE_HALT` |
+| **`CHECK_BIN`** | Every `K=2..3` `COLLECT` cycles (or conveyor stall) with $\bar{w}_C \ge 0.85$ | Stop (`throttle = 0`, `conveyor = OFF`), pan `outC +180°`, measure HSV matte-liner occlusion across 3 frames, pan back to `0°` (`±3°`) | `occluded_pct > 70%` → `RETURN_HOME`; `<= 70%` → `SEARCH`; pan fault → `FAIL_SAFE_HALT` |
 | **`AVOID_SHORE`** | Near-field shore/log blob/canopy threshold violated | Stop/brief reverse (`-0.25` if critical); compare $\bar{w}_L$ vs $\bar{w}_R$; Gyro turn `105°–135°` (or `160°–180°` reverse+escape if `>=3` hits in `20s`); `conveyor = OFF` | Target gyro angle completed AND $\bar{w}_C \ge 0.82$ → `SEARCH` (or `RETURN_HOME` if homing) |
 | **`RETURN_HOME`** | `BIN_FULL`, `battery_v < 6.8V (5s)`, or UI `RETURN_HOME` | Ignore trash, `conveyor = OFF`, `pan_deg = 0°`, gyro turn toward `home_bearing`, gentle `±35°` hull yaw scan every `6s`, visually servo to A3 AprilTag (`36h11` ID `0`) | Tag distance $d_{\text{tag}} \le 1.5\text{ m}$ (or `45s` timeout) → **`DOCK_WAIT`** |
 | **`DOCK_WAIT`** | Arrived at `~1.5 m` AprilTag standoff (or `45s` search fallback) | `throttle = 0`, `yaw_rate = 0`, `conveyor = OFF`, `pan_deg = 0°`, bright UI alert `ARRIVED AT DOCK` | Operator takes `MANUAL` or recovers boat |
@@ -100,7 +100,7 @@ The Pi 5 (USB Host, static IP `10.42.0.1`) and EV3 (`ev3dev` `usb0`, static IP `
 - `throttle` $\in [-1.0, 1.0]$: Base forward/reverse thrust.
 - `yaw_rate` $\in [-1.0, 1.0]$: Desired turn rate (or target heading delta); EV3 mixes differential thrust (`left = throttle + pid_yaw`, `right = throttle - pid_yaw`) clamped to $[-1.0, 1.0]$ and stabilized by the EV3 Gyro.
 - `conveyor` $\in \{-1, 0, 1\}$: Reverse / Off / Forward intake.
-- `pan_deg` $\in \{0, 180\}$: Fixed two-position camera head on `outD` (`0` = Front forward view, `180` = Back bin inspection; values $\ge 90^\circ$ snap to `180`, values $< 90^\circ$ snap to `0` to protect the CSI ribbon).
+- `pan_deg` $\in \{0, 180\}$: Fixed two-position camera head on `outC` (`0` = Front forward view, `180` = Back bin inspection; values $\ge 90^\circ$ snap to `180`, values $< 90^\circ$ snap to `0` to protect the CSI ribbon).
 
 ### EV3 → Pi 5 Telemetry Packet (`20 Hz`)
 ```json
@@ -123,6 +123,6 @@ The Pi 5 (USB Host, static IP `10.42.0.1`) and EV3 (`ev3dev` `usb0`, static IP `
 
 ### EV3 Local 50 Hz Loop Guarantees
 1. **Gyro Heading Hold & Boot Drift Check:** When `abs(yaw_rate) < 0.05` and `abs(throttle) > 0.05`, the EV3 locks onto the current `gyro_yaw_deg` setpoint and uses a PD loop across Left/Right Large Motors. On boot, EV3 verifies stationary `abs(gyro_rate_dps) <= 1.0` for `2.0 s` before setting `gyro_drift_ok: true`.
-2. **Thrust Slew-Rate Limiting:** Smoothly ramp `outA`/`outB` duty cycle across 50 Hz ticks so the water inertia of the **36 in × 19 in** catamaran accelerates/reverses smoothly without stalling or spiking the LEGO Large Motors.
-3. **Fixed Two-Position Camera Head (`outD`):** At startup, `outD` homes gently against the mechanical `0°` Front stop, resets encoder `0°`, and enforces fixed two-position stops (`0°` Front / `180°` Back — never negative or >180°).
+2. **Thrust Slew-Rate Limiting:** Smoothly ramp `outD`/`outA` duty cycle across 50 Hz ticks so the water inertia of the **36 in × 19 in** catamaran accelerates/reverses smoothly without stalling or spiking the LEGO Large Motors.
+3. **Fixed Two-Position Camera Head (`outC`):** At startup, `outC` homes gently against the mechanical `0°` Front stop, resets encoder `0°`, and enforces fixed two-position stops (`0°` Front / `180°` Back — never negative or >180°).
 4. **Watchdog Cut-off:** If `(now - last_valid_packet_time) > 1.0 s`, EV3 immediately sets all 4 motor ports (`outA`–`outD`) to `0` duty cycle and sets `watchdog_tripped: true` until fresh packets resume.

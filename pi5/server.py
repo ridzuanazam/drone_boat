@@ -52,6 +52,7 @@ class BoatRuntimeState:
         self.throttle = 0.0
         self.yaw_rate = 0.0
         self.conveyor = 0
+        self.conveyor_speed = 0.85
         self.pan_deg = 0.0
 
     def register_heartbeat(self, now: Optional[float] = None) -> None:
@@ -136,6 +137,9 @@ class BoatRuntimeState:
             if "conveyor" in data and not self.estop_latched:
                 self.conveyor = max(-1, min(1, int(data["conveyor"])))
 
+            if "conveyor_speed" in data:
+                self.conveyor_speed = max(0.20, min(1.0, float(data["conveyor_speed"])))
+
             if "throttle" in data and not self.estop_latched:
                 self.throttle = max(-1.0, min(1.0, float(data["throttle"])))
 
@@ -177,6 +181,7 @@ class BoatRuntimeState:
             self.throttle = max(-1.0, min(1.0, float(cmd.throttle)))
             self.yaw_rate = max(-1.0, min(1.0, float(cmd.yaw_rate)))
             self.conveyor = max(-1, min(1, int(cmd.conveyor)))
+            self.conveyor_speed = max(0.20, min(1.0, float(cmd.conveyor_speed)))
             self.pan_deg = 180.0 if float(cmd.pan_deg) >= 90.0 else 0.0
             self.autopilot.fsm_state = cmd.fsm_state
             self.autopilot.status_text = cmd.status_text
@@ -193,6 +198,7 @@ class BoatRuntimeState:
                 throttle=0.0,
                 yaw_rate=0.0,
                 conveyor=0,
+                conveyor_speed=self.conveyor_speed,
                 pan_deg=self.pan_deg,
             )
         else:
@@ -201,6 +207,7 @@ class BoatRuntimeState:
                 throttle=self.throttle,
                 yaw_rate=self.yaw_rate,
                 conveyor=self.conveyor,
+                conveyor_speed=self.conveyor_speed,
                 pan_deg=self.pan_deg,
             )
 
@@ -238,6 +245,7 @@ class BoatRuntimeState:
                 "throttle": round(self.throttle, 2),
                 "yaw_rate": round(self.yaw_rate, 2),
                 "conveyor": self.conveyor,
+                "conveyor_speed": round(self.conveyor_speed, 2),
                 "pan_deg": round(self.pan_deg, 1),
             },
             "ai": {**self.autopilot.get_status(), "error": self.auto_error},

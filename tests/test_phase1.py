@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import io
 import json
 import sys
@@ -22,11 +23,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from ev3.ev3_daemon import (
     EV3Controller,
+    Ev3DevHardwareBackend,
     HardwareBackend,
     MAX_CONVEYOR_RPM,
     MAX_THRUST_RPM,
+    PAN_HOME_SPEED_PCT,
     PAN_MAX_DEG,
     PAN_MIN_DEG,
+    PAN_RAMP_MS,
+    PAN_TURN_SPEED_PCT,
     clamp,
 )
 from pi5.autopilot import AutoCommand, AutopilotController
@@ -633,3 +638,151 @@ def test_camera_service_imx500_rpk_init_order_and_outputs(
         assert info["camera_num"] == 1
     finally:
         cam.stop()
+
+
+def test_ev3_hardware_backend_port_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeLargeMotor:
+        def __init__(self, address: str) -> None:
+            self.port = address
+            self.stop_action = None
+            self.duty_cycle_sp = 0
+
+        def run_direct(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+    class FakeMediumMotor:
+        def __init__(self, address: str) -> None:
+            self.port = address
+            self.stop_action = None
+            self.ramp_up_sp = 0
+            self.ramp_down_sp = 0
+            self.position = 0
+            self.last_on_speed = None
+            self.last_on_to_pos = None
+
+        def on(self, speed: float) -> None:
+            self.last_on_speed = speed
+
+        def stop(self) -> None:
+            pass
+
+        def on_to_position(self, speed: float, position: int, brake: bool = True, block: bool = False) -> None:
+            self.last_on_to_pos = (speed, position, brake, block)
+
+    class FakeGyroSensor:
+        def __init__(self, address: str) -> None:
+            self.port = address
+
+    class FakePowerSupply:
+        pass
+
+    ev3dev2_mod = types.ModuleType("ev3dev2")
+    motor_mod = types.ModuleType("ev3dev2.motor")
+    motor_mod.LargeMotor = FakeLargeMotor  # type: ignore[attr-defined]
+    motor_mod.MediumMotor = FakeMediumMotor  # type: ignore[attr-defined]
+    motor_mod.OUTPUT_A = "outA"  # type: ignore[attr-defined]
+    motor_mod.OUTPUT_B = "outB"  # type: ignore[attr-defined]
+    motor_mod.OUTPUT_C = "outC"  # type: ignore[attr-defined]
+    motor_mod.OUTPUT_D = "outD"  # type: ignore[attr-defined]
+
+    power_mod = types.ModuleType("ev3dev2.power")
+    power_mod.PowerSupply = FakePowerSupply  # type: ignore[attr-defined]
+
+    sensor_mod = types.ModuleType("ev3dev2.sensor")
+    sensor_mod.INPUT_1 = "in1"  # type: ignore[attr-defined]
+
+    lego_mod = types.ModuleType("ev3dev2.sensor.lego")
+    lego_mod.GyroSensor = FakeGyroSensor  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "ev3dev2", ev3dev2_mod)
+    monkeypatch.setitem(sys.modules, "ev3dev2.motor", motor_mod)
+    monkeypatch.setitem(sys.modules, "ev3dev2.power", power_mod)
+    monkeypatch.setitem(sys.modules, "ev3dev2.sensor", sensor_mod)
+    monkeypatch.setitem(sys.modules, "ev3dev2.sensor.lego", lego_mod)
+
+    backend = Ev3DevHardwareBackend()
+    assert isinstance(backend.right_motor, FakeLargeMotor)
+    assert backend.right_motor.port == "outA"
+    assert isinstance(backend.left_motor, FakeLargeMotor)
+    assert backend.left_motor.port == "outD"
+    assert isinstance(backend.conv_motor, FakeLargeMotor)
+    assert backend.conv_motor.port == "outB"
+    assert isinstance(backend.pan_motor, FakeMediumMotor)
+    assert backend.pan_motor.port == "outC"
+    assert isinstance(backend.gyro, FakeGyroSensor)
+    assert backend.gyro.port == "in1"
+
+    assert backend.right_motor.stop_action == "brake"
+    assert backend.left_motor.stop_action == "brake"
+    assert backend.conv_motor.stop_action == "brake"
+    assert backend.pan_motor.stop_action == "hold"
+    assert backend.pan_motor.ramp_up_sp == PAN_RAMP_MS
+    assert backend.pan_motor.ramp_down_sp == PAN_RAMP_MS
+
+    monkeypatch.setattr("ev3.ev3_daemon.time.sleep", lambda _s: None)
+    assert PAN_HOME_SPEED_PCT <= 12
+    assert PAN_TURN_SPEED_PCT <= 10
+    assert backend.home_pan_turret() is True
+    assert backend.pan_motor.last_on_speed == -PAN_HOME_SPEED_PCT
+    backend.write_actuators(0.0, 0.0, 0.0, 180.0)
+    assert backend.pan_motor.last_on_to_pos == (PAN_TURN_SPEED_PCT, 180, True, False)
+
+
+def test_ev3_daemon_python35_compatible() -> None:
+    src = (PROJECT_ROOT / "ev3" / "ev3_daemon.py").read_text(encoding="utf-8")
+    ast.parse(src, feature_version=(3, 5))
+    assert "from __future__ import annotations" not in src
+    assert "dataclasses" not in src
+
+
+def test_conveyor_speed_slider_ev3_and_ws(tmp_path: Path) -> None:
+    backend = FakeEV3Backend()
+    ctrl = EV3Controller(backend=backend, drift_check_window_s=0.1)
+
+    # Default speed = 0.85
+    ctrl.handle_packet({"seq": 1, "mode": "MANUAL", "conveyor": 1}, now=1.0)
+    ctrl.step(dt=0.02, now=1.02)
+    assert backend._conv_duty == pytest.approx(0.85)
+
+    # Custom slider speed = 0.40 and clamping to [0.20, 1.00]
+    ctrl.handle_packet({"seq": 2, "mode": "MANUAL", "conveyor": 1, "conveyor_speed": 0.40}, now=1.04)
+    ctrl.step(dt=0.02, now=1.06)
+    assert backend._conv_duty == pytest.approx(0.40)
+
+    ctrl.handle_packet({"seq": 3, "mode": "MANUAL", "conveyor": -1, "conveyor_speed": 0.05}, now=1.08)
+    ctrl.step(dt=0.02, now=1.10)
+    assert backend._conv_duty == pytest.approx(-0.20)
+
+    ctrl.handle_packet({"seq": 4, "mode": "MANUAL", "conveyor": 1, "conveyor_speed": 2.0}, now=1.12)
+    ctrl.step(dt=0.02, now=1.14)
+    assert backend._conv_duty == pytest.approx(1.00)
+
+    app = create_app(
+        datasets_dir=tmp_path,
+        ev3_host="127.0.0.1",
+        ev3_port=5993,
+        min_free_gb=0.01,
+        camera=FakeCameraService(),  # type: ignore[arg-type]
+    )
+    with TestClient(app) as client:
+        r_idx = client.get("/")
+        assert r_idx.status_code == 200
+        assert "conv-speed-slider" in r_idx.text
+
+        with client.websocket_connect("/ws/control") as ws:
+            ws.receive_text()
+            ws.send_text(json.dumps({"conveyor": 1, "conveyor_speed": 0.45}))
+            msg = json.loads(ws.receive_text())
+            assert msg["payload"]["cmd"]["conveyor"] == 1
+            assert msg["payload"]["cmd"]["conveyor_speed"] == 0.45
+
+            ws.send_text(json.dumps({"conveyor_speed": 0.05}))
+            msg_low = json.loads(ws.receive_text())
+            assert msg_low["payload"]["cmd"]["conveyor_speed"] == 0.20
+
+            ws.send_text(json.dumps({"conveyor_speed": 2.0}))
+            msg_high = json.loads(ws.receive_text())
+            assert msg_high["payload"]["cmd"]["conveyor_speed"] == 1.00

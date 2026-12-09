@@ -18,11 +18,11 @@ Because the catamaran hull and central conveyor belt are already built (or nearl
 1. **Power & Physical Integration:**
    - Mount Pi 5 + AI Camera in a splash-proof forward housing (camera 30–40 cm above waterline, 15°–20° pitch down, clear view of intake).
    - Mount EV3 Brick on **separate** battery rail (`Rail B`) with USB data cable to Pi 5 (`Rail A`).
-   - Wire Left/Right Thrust Large Motors (`outA`, `outB`), Conveyor Large Motor (`outC`), **Camera Pan Medium Motor (`outD`) with `0°` LEGO mechanical hard-stop**, and EV3 Gyro (`in1`).
+   - Wire Left/Right Thrust Large Motors (`outD`, `outA`), Conveyor Large Motor (`outB`), **Camera Pan Medium Motor (`outC`) with `0°` LEGO mechanical hard-stop**, and EV3 Gyro (`in1`).
    - Verify CSI-2 ribbon cable slack across full `[0°, +180°]` Front-to-Back sweep, line/paint the collection basket interior in a high-contrast matte color, and prepare a laminated **A3 AprilTag (`36h11`, ID `0`)** launch beacon.
 2. **EV3 `ev3dev` Bring-Up:**
    - Flash `ev3dev` onto microSD, configure static USB Ethernet (`10.42.0.2`), verify SSH from Pi 5 (`10.42.0.1`).
-   - Implement and bench-test the **50 Hz EV3 daemon**: differential motor mixing, Gyro heading hold + boot drift check, `outD` hard-stop homing, conveyor/prop stall reflex, and 1.0 s USB watchdog.
+   - Implement and bench-test the **50 Hz EV3 daemon**: differential motor mixing, Gyro heading hold + boot drift check, `outC` hard-stop homing, conveyor/prop stall reflex, and 1.0 s USB watchdog.
 3. **Pi 5 Wi-Fi AP & Web Dashboard:**
    - Configure Pi 5 Wi-Fi Hotspot (`waste-boat-ap`) + FastAPI/WebSocket server.
    - Build mobile/laptop dashboard: Virtual joystick/WASD, `MANUAL`/`E-STOP` controls, 1.5 s heartbeat watchdog, live MJPEG/WebRTC camera feed, and **Record Dataset Clip** button (`2–5 FPS` frame saver).
@@ -75,7 +75,7 @@ Because the catamaran hull and central conveyor belt are already built (or nearl
    - Place a bottle right against the pool wall and confirm `AVOID_SHORE` overrides `APPROACH`.
    - Test `E-STOP` and Wi-Fi disconnect mid-approach.
 5. **Pool Test D — `CHECK_BIN` & `RETURN_HOME` Drills:**
-   - Verify `outD` pans `+180°`, detects `>70%` filled basket via HSV occlusion, returns cleanly to `0° ± 3°`, homes toward the A3 AprilTag (`36h11`, ID `0`), and stops in `DOCK_WAIT` at `~1.5 m` standoff.
+   - Verify `outC` pans `+180°`, detects `>70%` filled basket via HSV occlusion, returns cleanly to `0° ± 3°`, homes toward the A3 AprilTag (`36h11`, ID `0`), and stops in `DOCK_WAIT` at `~1.5 m` standoff.
 
 ### Phase 3 Exit Criteria
 - [ ] **10/10** successful wall-avoidance runs with zero collisions.
