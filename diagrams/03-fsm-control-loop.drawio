@@ -1,0 +1,150 @@
+<mxfile host="app.diagrams.net" modified="2026-12-03T00:53:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="fsm-loop-03" name="FSM Control Loop">
+    <mxGraphModel dx="1600" dy="940" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="940" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="title_3" value="&lt;b&gt;waste-drone-boat — Subsumption Priority &amp;amp; 8-State Autonomous FSM (R01–R22)&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="310" y="15" width="1000" height="35" as="geometry"/>
+        </mxCell>
+
+        <!-- Background Layers (flat parent=1 behind nodes) -->
+        <mxCell id="bg_safety" value="&lt;b&gt;GLOBAL SAFETY &amp;amp; MANUAL OVERRIDE LAYER (P0–P1: PREEMPTS EVERYTHING)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#EF4444;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#991B1B;" vertex="1" parent="1">
+          <mxGeometry x="30" y="65" width="1560" height="175" as="geometry"/>
+        </mxCell>
+        <mxCell id="bg_auto" value="&lt;b&gt;AUTONOMOUS MODE FSM (P2–P8: 10 Hz Pi 5 Decision Loop -&amp;gt; 50 Hz EV3 Execution)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0F9FF;strokeColor=#0284C7;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#075985;" vertex="1" parent="1">
+          <mxGeometry x="30" y="270" width="1560" height="630" as="geometry"/>
+        </mxCell>
+
+        <!-- Global Safety Nodes -->
+        <mxCell id="s_estop" value="&lt;b&gt;P0: FAIL_SAFE_HALT (R01–R02)&lt;/b&gt;&lt;br&gt;- UI E-STOP | Wi-Fi Loss &amp;gt; 1.5s (strict) | USB &amp;gt; 1.0s&lt;br&gt;- Cam Freeze &amp;gt; 1.0s | Pan Jam (!0&amp;deg;&amp;plusmn;3&amp;deg;)&lt;br&gt;- Prop Stall Persistent | Wedged (&amp;ge;5 hits/35s) | &amp;lt;6.3V&lt;br&gt;&lt;b&gt;Action: All Motors = 0, Conveyor OFF + Alarm&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="65" y="105" width="420" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="s_manual" value="&lt;b&gt;P1: MANUAL MODE (R03, Startup Default)&lt;/b&gt;&lt;br&gt;- Operator Web Joystick / WASD&lt;br&gt;- Direct Throttle, Yaw, Conveyor, Pan Turret&lt;br&gt;- Dataset Clip Recorder Active" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="595" y="105" width="410" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="s_gate" value="&lt;b&gt;Boot Arming Gate (R04)&lt;/b&gt;&lt;br&gt;Enter AUTO only if:&lt;br&gt;1. Gyro Drift OK (|rate| &amp;le; 1&amp;deg;/s for 2s)&lt;br&gt;2. Pan Turret Homed (0&amp;deg; hard-stop)&lt;br&gt;3. Operator Heartbeat Active" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="105" width="435" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- Autonomous Left Column: Avoidance & Homing -->
+        <mxCell id="st_avoid" value="&lt;b&gt;P2: AVOID_SHORE (R05–R06)&lt;/b&gt;&lt;br&gt;- 3-Layer Filter: Glare EMA + Floating Log Blobs + Canopy&lt;br&gt;- Compare w_L vs w_R -&amp;gt; Gyro Turn 105&amp;deg;–135&amp;deg;&lt;br&gt;- &lt;b&gt;Corner Escape (&amp;ge;3 hits/20s):&lt;/b&gt; Reverse 2s + 160&amp;deg;–180&amp;deg; pivot&lt;br&gt;- Conveyor: OFF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=2.5;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="65" y="325" width="360" height="145" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_return" value="&lt;b&gt;P3: RETURN_HOME (R07, R09–R10)&lt;/b&gt;&lt;br&gt;- Trigger: BIN_FULL | Battery &amp;lt; 6.8V (5s) | UI Button&lt;br&gt;- Ignore trash; pivot to Gyro Home Bearing (pan 0&amp;deg;)&lt;br&gt;- Gentle &amp;plusmn;35&amp;deg; hull yaw scan every 6s for A3 AprilTag&lt;br&gt;- Visual servo to AprilTag 36h11 ID 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="65" y="545" width="360" height="135" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_dock" value="&lt;b&gt;P3: DOCK_WAIT (R08, R11)&lt;/b&gt;&lt;br&gt;- Tag Distance d &amp;le; 1.5m (or 45s timeout fallback)&lt;br&gt;- Throttle = 0, Conveyor = OFF, Pan = 0&amp;deg;&lt;br&gt;- Alert UI: ARRIVED AT DOCK — READY FOR PICKUP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E9D5FF;strokeColor=#7E22CE;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="65" y="745" width="360" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- Autonomous Middle & Right Columns: Search, Approach, Collect, Check Bin -->
+        <mxCell id="st_search" value="&lt;b&gt;P7–P8: SEARCH (R21–R22)&lt;/b&gt;&lt;br&gt;- 8s Gyro-Locked Cruise (throttle 0.35, pan 0&amp;deg;)&lt;br&gt;- 2.5s &amp;plusmn;35&amp;deg; hull yaw scan&lt;br&gt;- RSSI &amp;lt; -72 dBm (3s) -&amp;gt; bias toward Home&lt;br&gt;- Rejects shore-trapped trash" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="570" y="325" width="360" height="145" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_approach" value="&lt;b&gt;P6: APPROACH (R18–R20)&lt;/b&gt;&lt;br&gt;- Track valid 'trash' via IoU/centroid&lt;br&gt;- Oversized-Trash Guard (box_w &amp;le; max_intake_w)&lt;br&gt;- Steering yaw PID on e_x; throttle 0.25–0.45&lt;br&gt;- Pan Turret locked at 0&amp;deg;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4F46E5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="325" width="435" height="145" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_collect" value="&lt;b&gt;P5: COLLECT (R15–R17)&lt;/b&gt;&lt;br&gt;- 5.0s Blind-Feed Window (y2 &amp;gt; 0.82H &amp;amp; |ex| &amp;lt; 0.22)&lt;br&gt;- Hold Gyro heading, creep throttle 0.22, Conveyor ON&lt;br&gt;- EV3 Jam Reflex: &amp;lt;25% RPM (0.6s) -&amp;gt; Reverse 0.8s (max 2x)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="545" width="435" height="135" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_checkbin" value="&lt;b&gt;P4: CHECK_BIN (R12–R14, Pure Classical CV)&lt;/b&gt;&lt;br&gt;- Every K=2..3 pickups (or stall) in open water (w_C &amp;ge; 0.85)&lt;br&gt;- Stop motors -&amp;gt; Pan outD +180&amp;deg; -&amp;gt; 3-frame Basket ROI&lt;br&gt;- Matte Liner HSV Occlusion &amp;gt; 70% = BIN_FULL&lt;br&gt;- Must return pan to 0&amp;deg; &amp;plusmn; 3&amp;deg; before driving resumes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="570" y="730" width="430" height="135" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_tier1" value="&lt;b&gt;Tier 1 Prop &amp;amp; Conveyor Stall Monitor (50 Hz EV3)&lt;/b&gt;&lt;br&gt;- Prop RPM &amp;lt; 20% (1s): 1x reverse pulse (-0.50, 0.8s)&lt;br&gt;- Persistent stall after retry -&amp;gt; FAIL_SAFE_HALT (P0)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="745" width="435" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- Transitions -->
+        <mxCell id="t1" value="Any P0 Fault" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#DC2626;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="s_manual" target="s_estop">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t2" value="Switch Mode" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=2;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="s_manual" target="s_gate">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t3" value="Arm AUTO (R04)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="s_gate" target="st_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1332" y="255"/>
+              <mxPoint x="750" y="255"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t4" value="Valid Trash &amp;ge;3f (R20)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4F46E5;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_search" target="st_approach">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="365"/>
+              <mxPoint x="1020" y="365"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t5" value="Lost &amp;gt;1.5s / Oversized (R18–R19)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_approach" target="st_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="430"/>
+              <mxPoint x="1020" y="430"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t6" value="Intake Zone (R15)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_approach" target="st_collect">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t7" value="5s Done, count%K != 0 (R16)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_collect" target="st_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="975" y="612"/>
+              <mxPoint x="975" y="510"/>
+              <mxPoint x="750" y="510"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t8" value="Every K Pickups / Stall (R12)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#CA8A04;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_collect" target="st_checkbin">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1055" y="655"/>
+              <mxPoint x="1055" y="797"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t9" value="BIN_OK &amp;le;70% (R14)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_checkbin" target="st_search">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t10" value="BIN_FULL &amp;gt;70% (R13)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9333EA;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_checkbin" target="st_return">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="797"/>
+              <mxPoint x="500" y="612"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t11" value="Tag d &amp;le; 1.5m / 45s (R08, R11)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7E22CE;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_return" target="st_dock">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t12" value="Shore / Log / Canopy (R05–R06)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EA580C;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_search" target="st_avoid">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="365"/>
+              <mxPoint x="500" y="365"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t13" value="Clear w_C &amp;ge; 0.82" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_avoid" target="st_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="430"/>
+              <mxPoint x="500" y="430"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t14" value="Shore Guard" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EA580C;strokeWidth=1.5;dashed=1;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_return" target="st_avoid">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="t15" value="Stall Watch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#94A3B8;strokeWidth=1.5;dashed=1;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="st_collect" target="ev3_tier1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

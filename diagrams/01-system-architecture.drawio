@@ -1,0 +1,190 @@
+<mxfile host="app.diagrams.net" modified="2026-12-03T00:53:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="sys-arch-01" name="System Architecture">
+    <mxGraphModel dx="1480" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="title_1" value="&lt;b&gt;waste-drone-boat — Dual-Processor System, Turret &amp;amp; Power Architecture&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="300" y="15" width="900" height="35" as="geometry"/>
+        </mxCell>
+
+        <!-- Background Zones (parent=1, rendered behind nodes) -->
+        <mxCell id="zone_op" value="&lt;b&gt;ZONE 1: OPERATOR &amp;amp; SHORE BEACON&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="30" y="70" width="270" height="740" as="geometry"/>
+        </mxCell>
+        <mxCell id="zone_pi" value="&lt;b&gt;ZONE 2: RASPBERRY PI 5 (8GB) + IMX500 AI BRAIN&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="355" y="70" width="590" height="740" as="geometry"/>
+        </mxCell>
+        <mxCell id="zone_ev3" value="&lt;b&gt;ZONE 3: LEGO EV3 (ev3dev 50 Hz REAL-TIME CONTROLLER)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#713F12;" vertex="1" parent="1">
+          <mxGeometry x="1005" y="70" width="465" height="740" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 1 Nodes -->
+        <mxCell id="op_ui" value="&lt;b&gt;Phone / Laptop Browser&lt;/b&gt;&lt;br&gt;- Virtual Joystick / WASD&lt;br&gt;- MANUAL / AUTO / E-STOP / RETURN&lt;br&gt;- Live AI HUD Video + Bin Status&lt;br&gt;- Dataset Clip Recorder Toggle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="55" y="125" width="220" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="op_hb" value="&lt;b&gt;Heartbeat Generator&lt;/b&gt;&lt;br&gt;200 ms WebSocket Ping&lt;br&gt;(Loss &amp;gt; 1.5s triggers strict&lt;br&gt;FAIL_SAFE_HALT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="295" width="220" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="op_tag" value="&lt;b&gt;A3 AprilTag Home Beacon&lt;/b&gt;&lt;br&gt;Tag 36h11, ID 0 (~25 cm)&lt;br&gt;Placed at launch point on shore&lt;br&gt;(Visible ~8–15 m via Pi AI Cam)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="425" width="220" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="op_note" value="&lt;b&gt;Deployment Constraints&lt;/b&gt;&lt;br&gt;- Zero GPS / LiDAR / Sonar&lt;br&gt;- Zero internet required at lake/pool&lt;br&gt;- Soft RSSI Geofence: -72 dBm" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="55" y="560" width="220" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 2 Nodes -->
+        <mxCell id="pi_cam" value="&lt;b&gt;Pi AI Camera (Sony IMX500)&lt;/b&gt;&lt;br&gt;On-Sensor INT8 NPU (on outD Turret)&lt;br&gt;Model A: Trash Detector (.rpk)&lt;br&gt;&amp;ge; 20 FPS | 30–40 cm mount, 15–20&amp;deg; pitch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="385" y="125" width="250" height="105" as="geometry"/>
+        </mxCell>
+        <mxCell id="pi_web" value="&lt;b&gt;Wi-Fi AP + FastAPI Server&lt;/b&gt;&lt;br&gt;Hotspot: waste-boat-ap&lt;br&gt;WebSocket Control + MJPEG HUD&lt;br&gt;2–5 FPS Dataset Clip Saver" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4F46E5;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="675" y="125" width="240" height="105" as="geometry"/>
+        </mxCell>
+        <mxCell id="pi_seg" value="&lt;b&gt;Water / Shoreline Segmenter&lt;/b&gt;&lt;br&gt;Pi 5 CPU (TFLite + XNNPACK)&lt;br&gt;Model B: MobileNetV3-Small (256x256)&lt;br&gt;Binary Mask (Water vs Non-Water) @ 8–12 Hz" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="385" y="275" width="250" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="pi_aux" value="&lt;b&gt;Classical CV Aux Module&lt;/b&gt;&lt;br&gt;- OpenCV AprilTag 36h11 (&amp;lt;10 ms)&lt;br&gt;- HSV Matte-Liner Bin Fill (&amp;gt;70%)&lt;br&gt;- Wi-Fi RSSI Geofence (&amp;lt;-72 dBm)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="675" y="275" width="240" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="pi_roi" value="&lt;b&gt;3-Layer Safety Filter + Tracker&lt;/b&gt;&lt;br&gt;- 3-Sector Water ROI (EMA + Hysteresis)&lt;br&gt;- Glare filter, Floating Log &amp;amp; Canopy Check&lt;br&gt;- Oversized-Trash Guard &amp;amp; Dead-Reckoning" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="385" y="430" width="250" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="pi_fsm" value="&lt;b&gt;10 Hz Control FSM (R01–R22)&lt;/b&gt;&lt;br&gt;FAIL_SAFE_HALT &amp;gt; MANUAL &amp;gt; AVOID_SHORE &amp;gt;&lt;br&gt;RETURN_HOME / DOCK_WAIT &amp;gt; CHECK_BIN &amp;gt;&lt;br&gt;COLLECT &amp;gt; APPROACH &amp;gt; SEARCH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="675" y="430" width="240" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="rail_a" value="&lt;b&gt;POWER RAIL A (Isolated Logic)&lt;/b&gt;&lt;br&gt;Dedicated 5V / 5A USB-C Power Bank&lt;br&gt;(Feeds Pi 5 + CSI-2 AI Camera ONLY)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="455" y="685" width="390" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 3 Nodes -->
+        <mxCell id="ev3_daemon" value="&lt;b&gt;ev3dev 50 Hz Control Daemon&lt;/b&gt;&lt;br&gt;- Differential Mixer (L/R Thrust) + Gyro PID&lt;br&gt;- Boot Stationary Gyro Drift Check (&amp;le;1&amp;deg;/s)&lt;br&gt;- outD Bounded Pan Control + Hard-Stop Home&lt;br&gt;- Conveyor &amp;amp; Prop Stall Reflex + 1.0s Watchdog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF08A;strokeColor=#CA8A04;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="125" width="380" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_m_left" value="&lt;b&gt;Left Large Motor (outA)&lt;/b&gt;&lt;br&gt;Left Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="310" width="190" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_m_right" value="&lt;b&gt;Right Large Motor (outB)&lt;/b&gt;&lt;br&gt;Right Hull Thrust + Stall RPM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="310" width="190" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_m_conv" value="&lt;b&gt;Conveyor Large Motor (outC)&lt;/b&gt;&lt;br&gt;Center Belt + Jam Reverse" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854D0E;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="425" width="190" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_m_pan" value="&lt;b&gt;Camera Pan Motor (outD)&lt;/b&gt;&lt;br&gt;Medium Motor Turret&lt;br&gt;Fixed Stops: 0&amp;deg; Front / +180&amp;deg; Back" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4338CA;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="425" width="190" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ev3_gyro" value="&lt;b&gt;EV3 Gyro Sensor (in1)&lt;/b&gt;&lt;br&gt;Yaw Angle, Turn Rate &amp;amp; Drift Gate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="540" width="190" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="rail_b" value="&lt;b&gt;POWER RAIL B (Isolated Motors)&lt;/b&gt;&lt;br&gt;EV3 7.4V Li-ion / 9V Battery Pack&lt;br&gt;(6.8V Low -&amp;gt; RETURN_HOME | 6.3V Crit -&amp;gt; HALT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FED7AA;strokeColor=#EA580C;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="685" width="380" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="e1" value="Wi-Fi WebSocket + MJPEG" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4F46E5;strokeWidth=2;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="op_ui" target="pi_web">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="200ms Ping" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#DC2626;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="op_hb" target="pi_fsm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="325" y="340"/>
+              <mxPoint x="325" y="610"/>
+              <mxPoint x="795" y="610"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="Optical Sight" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="op_tag" target="pi_cam">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="315" y="472"/>
+              <mxPoint x="315" y="177"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="RGB (CSI-2)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_cam" target="pi_seg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" value="RGB Frame" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=1.5;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_cam" target="pi_aux">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="655" y="195"/>
+              <mxPoint x="655" y="330"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="Trash BBoxes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.5;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_cam" target="pi_roi">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="370" y="177"/>
+              <mxPoint x="370" y="485"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="Water Mask" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_seg" target="pi_roi">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="Tag / Bin / RSSI" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_aux" target="pi_fsm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="Clearance + Target" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_roi" target="pi_fsm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" value="Manual Cmd / HUD" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4F46E5;strokeWidth=2;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_web" target="pi_fsm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="177"/>
+              <mxPoint x="930" y="485"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="USB Ethernet (10.42.0.1 &amp;lt;-&amp;gt; 10.42.0.2)&#xa;Cmd + pan_deg | Telemetry 20Hz" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2.5;startArrow=classic;endArrow=classic;fontSize=10;" edge="1" parent="1" source="pi_fsm" target="ev3_daemon">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="975" y="485"/>
+              <mxPoint x="975" y="190"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#854D0E;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="ev3_daemon" target="ev3_m_left">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#854D0E;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="ev3_daemon" target="ev3_m_right">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#854D0E;strokeWidth=1.5;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="ev3_daemon" target="ev3_m_conv">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1235" y="280"/>
+              <mxPoint x="1015" y="280"/>
+              <mxPoint x="1015" y="460"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4338CA;strokeWidth=1.5;startArrow=classic;endArrow=classic;" edge="1" parent="1" source="ev3_daemon" target="ev3_m_pan">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1235" y="280"/>
+              <mxPoint x="1455" y="280"/>
+              <mxPoint x="1455" y="460"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#15803D;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="ev3_gyro" target="ev3_daemon">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1235" y="520"/>
+              <mxPoint x="1235" y="255"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" value="5V/5A" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="rail_a" target="pi_fsm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e18" value="7.4V/9V" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EA580C;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="rail_b" target="ev3_gyro">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

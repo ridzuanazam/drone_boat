@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Waste Drone Boat — Live Cockpit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Full-viewport Live Video Cockpit -->
+  <div class="cockpit" id="cockpit">
+    <img id="video-feed" class="video-stage" src="/video_feed" alt="Live Raspberry Pi AI Camera (IMX500) feed from the catamaran bow">
+
+    <!-- Top Floating HUD Bar -->
+    <header class="hud-top">
+      <div class="hud-left" aria-live="polite">
+        <button id="state-pill"
+                type="button"
+                class="pill pill-btn pill-manual"
+                aria-pressed="false"
+                title="Switch between MANUAL and AUTO (AI) mode">MANUAL</button>
+        <span id="ev3-link-badge" class="badge badge-warn">EV3 WAIT</span>
+        <div class="telemetry-chips">
+          <span class="chip">EV3 <strong id="val-batt">--.-V</strong></span>
+          <span class="chip">Gyro <strong id="val-gyro">0&deg;</strong></span>
+          <span class="chip">Pan <strong id="val-pan">0&deg;</strong></span>
+          <span class="chip">Ping <strong id="val-ping">--ms</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-center" aria-live="polite">
+        <span id="ai-badge" class="badge badge-ai" hidden>AI: STANDBY</span>
+        <span id="cam-fault-badge" class="badge badge-rec" role="alert" hidden>CAM FAULT</span>
+        <span id="rec-badge" class="badge badge-rec" hidden>REC 00:00 &bull; 0f</span>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-quick-rec" type="button" class="hud-btn hud-btn-rec" aria-label="Toggle dataset recording">REC</button>
+        <button id="btn-estop" type="button" class="hud-btn hud-btn-estop">E-STOP</button>
+        <button id="btn-reset-estop" type="button" class="hud-btn hud-btn-reset" hidden>RESET</button>
+        <button id="drawer-open"
+                type="button"
+                class="hud-btn hud-btn-settings"
+                aria-label="Open settings, recorder, and saved clips"
+                aria-expanded="false"
+                aria-controls="settings-drawer">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="settings-label">Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Game-Style Floating Controls -->
+    <footer class="hud-bottom" data-control-mode="single">
+      <!-- Left Control Pad: Single Stick (Throttle+Yaw) OR Dual Stick (Throttle Only) OR WASD Pad -->
+      <div class="pad-left">
+        <div id="joystick-left-wrap" class="joystick-wrap">
+          <div id="joystick-left" class="joystick-zone" role="application" aria-label="Primary drive joystick">
+            <div class="joystick-crosshair" aria-hidden="true"></div>
+            <div id="joystick-left-knob" class="joystick-knob" aria-hidden="true"></div>
+            <span id="left-stick-tag" class="stick-tag">DRIVE</span>
+          </div>
+          <div class="readout-pill">
+            <span>THR <strong id="val-throttle">0.00</strong></span>
+            <span>YAW <strong id="val-yaw">0.00</strong></span>
+          </div>
+        </div>
+
+        <div id="wasd-pad" class="wasd-pad" hidden>
+          <div class="wasd-row">
+            <button type="button" class="keycap" data-key="w" aria-label="Forward">W</button>
+          </div>
+          <div class="wasd-row">
+            <button type="button" class="keycap" data-key="a" aria-label="Steer Left">A</button>
+            <button type="button" class="keycap" data-key="s" aria-label="Reverse">S</button>
+            <button type="button" class="keycap" data-key="d" aria-label="Steer Right">D</button>
+          </div>
+          <span class="wasd-hint">Keyboard WASD / Arrows &bull; Space = E-STOP</span>
+        </div>
+      </div>
+
+      <!-- Center Telemetry Mini-Bar -->
+      <div class="hud-center-bottom">
+        <span id="hud-env" class="chip">LAKE &bull; TRASH</span>
+        <span class="chip">L:<strong id="hud-lrpm">0</strong> R:<strong id="hud-rrpm">0</strong> Belt:<strong id="hud-crpm">0</strong></span>
+      </div>
+
+      <!-- Right Action Pad: Conveyor + Pan Buttons + Optional Dual Yaw Stick -->
+      <div class="pad-right">
+        <div id="joystick-right-wrap" class="joystick-wrap" hidden>
+          <div id="joystick-right" class="joystick-zone joystick-zone-sm" role="application" aria-label="Steering yaw joystick">
+            <div class="joystick-crosshair" aria-hidden="true"></div>
+            <div id="joystick-right-knob" class="joystick-knob joystick-knob-sm" aria-hidden="true"></div>
+            <span class="stick-tag">STEER</span>
+          </div>
+        </div>
+
+        <div class="action-cluster">
+          <div class="cluster-group">
+            <span class="cluster-label">CONVEYOR</span>
+            <div class="seg-row" role="group" aria-label="Conveyor belt control">
+              <button type="button" class="seg-btn" data-conv="-1">REV</button>
+              <button type="button" class="seg-btn active" data-conv="0">OFF</button>
+              <button type="button" class="seg-btn" data-conv="1">FWD</button>
+            </div>
+          </div>
+
+          <div class="cluster-group">
+            <span class="cluster-label">CAMERA VIEW</span>
+            <div class="seg-row" role="group" aria-label="Camera head view">
+              <button type="button" class="seg-btn active" data-pan="0">FRONT</button>
+              <button type="button" class="seg-btn" data-pan="180">BACK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Top-Right Slide-Over Settings, Recorder & Saved Clips Drawer -->
+  <dialog class="Drawer" id="settings-drawer" aria-label="Boat settings, clip recorder, and saved clips">
+    <div class="Drawer-scroller">
+      <aside class="Drawer-sheet">
+        <div class="drawer-header">
+          <div>
+            <h2>Cockpit Settings</h2>
+            <p class="drawer-sub">36&Prime;&times;19&Prime; Catamaran &bull; Phase 1</p>
+          </div>
+          <button id="drawer-close" type="button" class="btn-icon-close" aria-label="Close settings" autofocus>&times;</button>
+        </div>
+
+        <div class="drawer-content">
+          <!-- 1. Control Type & Boat Calibration -->
+          <section class="drawer-card">
+            <h3>Control Type</h3>
+            <div class="seg-row" role="group" aria-label="Select control scheme">
+              <button type="button" class="seg-btn active" data-ctrl-type="single">Single Stick</button>
+              <button type="button" class="seg-btn" data-ctrl-type="dual">Dual FPV</button>
+              <button type="button" class="seg-btn" data-ctrl-type="wasd">Laptop WASD</button>
+            </div>
+
+            <div class="sub-row">
+              <span class="cluster-label">Theme</span>
+              <div class="seg-row" role="group" aria-label="Select Google color theme">
+                <button type="button" class="seg-btn active" data-theme-variant="light">Google Light</button>
+                <button type="button" class="seg-btn" data-theme-variant="dark">Google Dark</button>
+              </div>
+            </div>
+
+            <div class="sub-row">
+              <span class="cluster-label">Video Framing</span>
+              <div class="seg-row" role="group" aria-label="Video framing mode">
+                <button type="button" class="seg-btn active" data-video-fit="cover">Fill Screen</button>
+                <button type="button" class="seg-btn" data-video-fit="contain">Fit 4:3</button>
+              </div>
+            </div>
+
+            <div class="sub-row">
+              <span class="cluster-label">Camera Source</span>
+              <span id="cam-source-info" class="muted-text">Pi AI Camera (IMX500) &bull; Waiting</span>
+            </div>
+
+            <button id="btn-zero-gyro" type="button" class="btn-secondary">Zero Gyro (Set Home 0&deg;)</button>
+          </section>
+
+          <!-- 2. Dataset Clip Recorder -->
+          <section class="drawer-card">
+            <div class="card-head">
+              <h3>Dataset Recorder (3 FPS)</h3>
+              <span id="rec-counter" class="muted-text">Ready</span>
+            </div>
+
+            <div class="sub-row">
+              <span class="cluster-label">Environment</span>
+              <div class="seg-row" role="group" aria-label="Environment tag">
+                <button type="button" class="seg-btn active" data-domain="LAKE">LAKE</button>
+                <button type="button" class="seg-btn" data-domain="POOL">POOL</button>
+              </div>
+            </div>
+
+            <div class="sub-row">
+              <span class="cluster-label">Scenario</span>
+              <div class="seg-row" role="group" aria-label="Scenario tag">
+                <button type="button" class="seg-btn active" data-scenario="TRASH">TRASH</button>
+                <button type="button" class="seg-btn" data-scenario="SHORE">SHORE</button>
+                <button type="button" class="seg-btn" data-scenario="EMPTY">EMPTY</button>
+              </div>
+            </div>
+
+            <button id="btn-rec-toggle" type="button" class="btn-rec-start">START REC</button>
+            <p id="rec-warning" class="warn-text" hidden></p>
+          </section>
+
+          <!-- 3. Saved Clips & Pi 5 Storage -->
+          <section class="drawer-card">
+            <div class="card-head">
+              <h3>Saved Clips</h3>
+              <span id="disk-free" class="muted-text">-- GB free</span>
+            </div>
+            <a id="btn-download-all" href="/api/clips/download-all" class="btn-link-full">Download All ZIP</a>
+            <div id="clips-list" class="clips-list">
+              <p class="empty-msg">No clips recorded yet.</p>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
+  <!-- Native <dialog> confirmation modal for deleting clips -->
+  <dialog id="delete-dialog" class="modal-confirm" aria-labelledby="delete-dialog-title">
+    <h2 id="delete-dialog-title">Delete recorded clip?</h2>
+    <p id="delete-dialog-body" class="dialog-body">Make sure you have already downloaded this ZIP before deleting it from the Pi 5.</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn-secondary" autofocus>Cancel</button>
+      <button value="delete" class="btn-danger">Delete Clip</button>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

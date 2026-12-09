@@ -1,0 +1,141 @@
+<mxfile host="app.diagrams.net" modified="2026-12-02T23:50:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="ai-pipeline-02" name="AI and Dataset Pipeline">
+    <mxGraphModel dx="1480" dy="760" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="title_2" value="&lt;b&gt;waste-drone-boat — Dual-Domain Dataset, Training &amp;amp; Hybrid Edge Deployment Pipeline&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="300" y="15" width="900" height="35" as="geometry"/>
+        </mxCell>
+
+        <!-- Background Phase Zones -->
+        <mxCell id="bg_data" value="&lt;b&gt;1. DATA CAPTURE &amp;amp; CURATION (BOAT CAMERA)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="30" y="70" width="460" height="630" as="geometry"/>
+        </mxCell>
+        <mxCell id="bg_train" value="&lt;b&gt;2. COLAB / KAGGLE GPU TRAINING &amp;amp; QUANTIZATION&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#22C55E;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="530" y="70" width="540" height="630" as="geometry"/>
+        </mxCell>
+        <mxCell id="bg_edge" value="&lt;b&gt;3. ONBOARD CATAMARAN RUNTIME&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=2;verticalAlign=top;spacingTop=10;fontSize=12;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="70" width="360" height="630" as="geometry"/>
+        </mxCell>
+
+        <!-- Stage 1 Nodes -->
+        <mxCell id="d_lake" value="&lt;b&gt;Calm Lake Clips (~60%)&lt;/b&gt;&lt;br&gt;2–5 FPS via Pi 5 Recorder&lt;br&gt;Glare, banks, tree reflections,&lt;br&gt;floating bottles/cups/wrappers" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="125" width="195" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_pool" value="&lt;b&gt;Swimming Pool Clips (~40%)&lt;/b&gt;&lt;br&gt;2–5 FPS via Pi 5 Recorder&lt;br&gt;Blue tiles, pool walls, caustics,&lt;br&gt;hard negatives (empty water)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="270" y="125" width="195" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_split" value="&lt;b&gt;Clip-Level Split (Zero Leakage)&lt;/b&gt;&lt;br&gt;600–900 Curated Frames&lt;br&gt;70% Train / 15% Val / 15% Test&lt;br&gt;Grouped by session ID + Hard Negatives" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="95" y="275" width="330" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_label_det" value="&lt;b&gt;Trash BBox Labeling&lt;/b&gt;&lt;br&gt;Single Class: 'trash'&lt;br&gt;CVAT / Roboflow Video Interpolation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="425" width="195" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_label_seg" value="&lt;b&gt;Water Mask Labeling&lt;/b&gt;&lt;br&gt;Binary: water (1) vs non-water (0)&lt;br&gt;SAM 2 Auto-Mask + Human QA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="270" y="425" width="195" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_aug" value="&lt;b&gt;Domain-Safe Augmentations&lt;/b&gt;&lt;br&gt;H-Flip | HSV/Glare Jitter | &amp;plusmn;6&amp;deg; Bobbing&lt;br&gt;(NO Vertical Flip — preserves horizon)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="95" y="570" width="330" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- Stage 2 Nodes: Top Track (Model A) -->
+        <mxCell id="t_det_train" value="&lt;b&gt;Model A: Trash Detector&lt;/b&gt;&lt;br&gt;TensorFlow / Keras Single-Stage&lt;br&gt;(320x320 or 416x416, single class)&lt;br&gt;Target: Recall &amp;ge; 0.85, FP &amp;lt; 5%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#16A34A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="560" y="135" width="230" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="t_det_exp" value="&lt;b&gt;Sony MCT + imx500-converter&lt;/b&gt;&lt;br&gt;INT8 Calibration (250 Lake+Pool imgs)&lt;br&gt;Size &amp;le; 8 MB SRAM&lt;br&gt;Output: &lt;b&gt;network.rpk&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="820" y="135" width="225" height="110" as="geometry"/>
+        </mxCell>
+
+        <!-- Stage 2 Nodes: Bottom Track (Model B) -->
+        <mxCell id="t_seg_train" value="&lt;b&gt;Model B: Water Segmenter&lt;/b&gt;&lt;br&gt;Keras MobileNetV3-Small + LR-ASPP&lt;br&gt;(256x256 RGB, BCE + Dice Loss)&lt;br&gt;Target: mIoU &amp;ge; 0.90, Near-Field FP &amp;lt; 2%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#16A34A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="560" y="420" width="230" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="t_seg_exp" value="&lt;b&gt;TFLite Converter&lt;/b&gt;&lt;br&gt;FP16 / INT8 Export + XNNPACK&lt;br&gt;Latency &amp;le; 50 ms on Pi 5 CPU&lt;br&gt;Output: &lt;b&gt;water_seg.tflite&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="820" y="420" width="225" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="t_eval" value="&lt;b&gt;Held-Out Test Benchmark&lt;/b&gt;&lt;br&gt;Verify Lake + Pool metrics before deploy&lt;br&gt;+ Hard-Negative Fine-Tune Loop (Phase 4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="620" y="575" width="360" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Stage 3 Nodes -->
+        <mxCell id="e_imx" value="&lt;b&gt;IMX500 Sensor NPU&lt;/b&gt;&lt;br&gt;Runs network.rpk @ &amp;ge; 20 FPS&lt;br&gt;Emits RGB + Trash BBoxes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="140" width="290" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_cpu" value="&lt;b&gt;Pi 5 CPU (XNNPACK, 2-3 Cores)&lt;/b&gt;&lt;br&gt;Runs water_seg.tflite @ 8–12 Hz&lt;br&gt;Emits 256x256 Binary Water Mask" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="425" width="290" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_fusion" value="&lt;b&gt;10 Hz Perception Fusion &amp;amp; FSM&lt;/b&gt;&lt;br&gt;- 3-Sector Shore Safety (EMA + Hysteresis)&lt;br&gt;- Shoreline-Trap Trash Rejection&lt;br&gt;- IoU Target Tracker -&amp;gt; EV3 Commands" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="280" width="290" height="105" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_soak" value="&lt;b&gt;Edge Soak Verification&lt;/b&gt;&lt;br&gt;Loop &amp;ge; 8 Hz | Pi 5 Temp &amp;lt; 75&amp;deg;C&lt;br&gt;Live HUD Overlay Check" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="575" width="290" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="p1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_lake" target="d_split">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_pool" target="d_split">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_split" target="d_label_det">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_split" target="d_label_seg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_label_det" target="d_aug">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;endArrow=classic;" edge="1" parent="1" source="d_label_seg" target="d_aug">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p7" value="BBox Dataset" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="d_label_det" target="t_det_train">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="25" y="472"/>
+              <mxPoint x="25" y="685"/>
+              <mxPoint x="510" y="685"/>
+              <mxPoint x="510" y="190"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p8" value="Mask Dataset" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="d_label_seg" target="t_seg_train">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p9" value="SavedModel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#15803D;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_det_train" target="t_det_exp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p10" value="Keras Model" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#15803D;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_seg_train" target="t_seg_exp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p11" value="Deploy .rpk" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_det_exp" target="e_imx">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p12" value="Deploy .tflite" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_seg_exp" target="e_cpu">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p13" value="BBoxes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="e_imx" target="e_fusion">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p14" value="Water Mask" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=2;endArrow=classic;fontSize=10;" edge="1" parent="1" source="e_cpu" target="e_fusion">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="p15" value="Eval" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#CA8A04;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_det_exp" target="t_eval">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="932" y="340"/>
+              <mxPoint x="800" y="340"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p16" value="Eval" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#CA8A04;strokeWidth=1.5;dashed=1;endArrow=classic;fontSize=10;" edge="1" parent="1" source="t_seg_exp" target="t_eval">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
