@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WASTE-AI • Pool review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081522;color:#f0f7fa;font:15px/1.45 "Segoe UI",Arial,sans-serif;--accent:#52e1ce;--dim:#a7bacd;--panel:#102438;--rule:#294258}
+main{max-width:1250px;margin:auto;padding:20px 30px 26px}header,.row,.line,.tools,.group{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:0 0 15px;border-bottom:1px solid var(--rule)}header strong{font-size:20px;letter-spacing:1px}header svg{vertical-align:middle;margin-right:10px}
+small,.tag{font-size:11px;letter-spacing:1.45px;font-weight:700;color:var(--dim);text-transform:uppercase}
+.tag{display:inline-block;color:var(--accent);padding:6px 10px;border-radius:6px;background:#15363e}
+h1,h2,p{margin:0}h1{font-size:26px;font-weight:600;letter-spacing:-.7px}p{color:var(--dim);font-size:14px}
+.row{margin:16px 0}section{display:grid;grid-template-columns:1.86fr 1fr;gap:18px}
+figure{position:relative;overflow:hidden;border-radius:14px;background:black;margin:0;aspect-ratio:4/3;align-self:start}
+canvas{width:100%;display:block}.onimg{position:absolute;left:15px;top:15px;background:#081522e8;padding:6px 11px;border-radius:6px;font-size:13px}
+aside,.controls{border:1px solid var(--rule);border-radius:14px;background:var(--panel);padding:18px 22px}
+aside{display:flex;flex-direction:column;justify-content:space-between;gap:15px}h2{font-size:32px;color:var(--accent);line-height:1.4}
+hr{width:100%;border:0;border-top:1px solid var(--rule);margin:0}.line{margin-top:7px;gap:5px;line-height:1.45;font-size:14px}.line span{color:var(--dim)}
+b,output{font-variant-numeric:tabular-nums}.meter{width:100%;height:6px;background:#274359;margin:5px 0 10px;border-radius:10px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent)}
+.controls{margin-top:16px;padding:14px 18px}.tools{gap:9px}.group{gap:7px;justify-content:start}
+button,select{border-radius:7px;padding:8px 11px;border:1px solid #3b556c;color:#e9f5ff;background:#172f45;font:600 13px "Segoe UI",Arial;cursor:pointer}
+button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}#play{background:var(--accent);color:#062328;min-width:79px}input{accent-color:var(--accent)}input[type=range]{display:block;margin:0;width:100%;cursor:pointer}
+#events{height:8px;width:100%;display:block;margin:13px 0 3px;border-radius:4px}footer{margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dim);font-size:12px}
+[hidden]{display:none!important}.gold{color:#ffca73}label{font-size:13px}#totals{font-size:13px;color:var(--dim)}
+@media(max-width:890px){main{padding:12px}section{grid-template-columns:1fr}aside{gap:12px}h1{font-size:22px}.controls{margin-top:12px}.tag{font-size:10px}}
+</style></head><body><main>
+<header><strong><svg width="32" height="30" viewBox="0 0 32 30" fill="none" stroke="#52e1ce" stroke-width="2.7"><path d="M2 8L16 2L30 8L16 14Z M2 15L16 21L30 15 M2 22L16 28L30 22"/></svg>WASTE-AI</strong><span class="tag">Observation only · No motor output</span></header>
+<div class="row"><div><h1 id="title">Swimming pool replay</h1><p id="mode">Loading review…</p></div><label><input type="checkbox" id="layer" checked> Show segmentation &amp; target</label></div>
+<section><figure><canvas id="view" width="640" height="480"></canvas><span id="frame" class="onimg">Waiting for image</span></figure>
+<aside><div><small>Suggested action</small><h2 id="action">WAITING</h2><p id="reason">No decision available.</p></div><hr>
+<div><small>Predicted water coverage</small><div id="bars"></div>
+<div class="line"><span>Near centre</span><b id="near">—</b><span>Far centre</span><b id="far">—</b></div></div><hr>
+<div><small>Decision comparison</small>
+<div class="line"><span>Original view</span><b id="orig">—</b></div>
+<div class="line"><span>Mirrored, mapped back</span><b id="back">—</b></div>
+<div class="line"><span>Selected target</span><b id="target">—</b></div>
+<div class="line"><span>Turn confirmation</span><b id="streak">—</b></div>
+<div class="line"><span>Processing time</span><b id="ms">—</b></div></div></aside></section>
+<div class="controls" id="controls" hidden>
+<div class="tools"><div class="group">
+<button id="play">Play</button><button id="restart">From start</button><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<select id="clip" aria-label="Clip"></select><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<div class="group"><button id="turn">Next alignment request</button><button id="diff">Next disagreement</button></div></div>
+<canvas id="events" height="8" aria-hidden="true"></canvas><input type="range" min="0" value="0" id="seek" aria-label="Replay timeline">
+<div class="line"><output id="clock"></output><span id="totals"></span></div></div>
+<footer><span>Cyan: predicted water, not measured distance. Yellow: selected target.</span><span id="note"></span></footer>
+</main><script src="review.js"></script><script>
+"use strict";
+const $=id=>document.getElementById(id),txt=(id,s)=>{$(id).textContent=s};
+const screenCanvas=$("view"),ctx=screenCanvas.getContext("2d"),percent=v=>v.toFixed(1)+"%";
+let active=null,seq=0;
+$("bars").innerHTML=["Left","Centre","Right"].map((v,i)=>'<div class="line"><span>'+v+'</span><b id="v'+i+'">—</b></div><div class="meter"><i id="bar'+i+'" style="width:0"></i></div>').join("");
+function blank(message){
+  seq++; active=null;ctx.clearRect(0,0,640,480);txt("frame","No current frame");
+  txt("action","UNAVAILABLE");txt("reason",message);
+  for(const id of ["orig","back","target","ms","near","far","streak","v0","v1","v2"])txt(id,"—");
+  for(let i=0;i<3;i++)$("bar"+i).style.width="0%";
+}
+function paint(){
+  if(!active)return;
+  const {d,img,mask}=active;
+  ctx.drawImage(img,0,0);if(!$("layer").checked)return;
+  const surface=document.createElement("canvas");surface.width=640;surface.height=480;
+  const pen=surface.getContext("2d");pen.drawImage(mask,0,0);
+  const pixels=pen.getImageData(0,0,640,480),p=pixels.data;
+  for(let k=0;k<p.length;k+=4){
+    const on=p[k];p[k]=on?0:1;p[k+1]=on?213:14;p[k+2]=on?240:25;p[k+3]=on?82:66;
+  }
+  pen.putImageData(pixels,0,0);ctx.drawImage(surface,0,0);
+  ctx.save();ctx.strokeStyle="#ffffffe0";ctx.setLineDash([5,5]);ctx.lineWidth=1.3;
+  ctx.beginPath();for(const x of [214,427]){ctx.moveTo(x,190);ctx.lineTo(x,400)}
+  ctx.moveTo(0,190);ctx.lineTo(640,190);ctx.moveTo(230,270);ctx.lineTo(430,270);ctx.stroke();ctx.restore();
+  if(d.box){
+    const [l,t,r,b,c]=d.box;ctx.strokeStyle="#ffd05e";ctx.lineWidth=2;ctx.strokeRect(l,t,r-l,b-t);
+    const xx=Math.min(l,544),yy=Math.max(t-23,0);ctx.fillStyle="#081522";ctx.fillRect(xx,yy,96,22);
+    ctx.fillStyle="#ffd05e";ctx.font="bold 13px Arial";ctx.fillText("trash  "+Math.round(c*100)+"%",xx+7,yy+15);
+  }
+}
+$("layer").onchange=paint;
+async function show(d){
+  const id=++seq,img=new Image(),mask=new Image();
+  img.src=d.src;mask.src="data:image/png;base64,"+d.mask;
+  try{await Promise.all([img.decode(),mask.decode()])}catch{if(id===seq)blank("Image unavailable. Extract the entire folder first.");return}
+  if(id!==seq)return;
+  active={d,img,mask};paint();
+  txt("frame",d.clip?"Clip "+d.clip+"   /   Frame "+d.frame:"Snapshot "+d.frame);
+  txt("action",d.action);$("action").classList.toggle("gold",d.action==="STOP");
+  txt("reason",d.reason);txt("orig",d.original);txt("back",d.corrected);
+  txt("target",d.box?d.side+" · "+Math.round(100*d.box[4])+"%":"None");
+  txt("streak",d.streak+" / 3");txt("ms",d.ms.toFixed(1)+" ms");
+  txt("near",percent(d.near));txt("far",percent(d.far));
+  d.zones.forEach((v,i)=>{txt("v"+i,percent(v));$("bar"+i).style.width=percent(v)});
+}
+const pad=n=>String(n).padStart(2,"0");
+if(window.recording){
+  const {rows,summary:s}=window.recording;let index=0,timer=null;
+  $("controls").hidden=false;txt("mode",s.mode+" · "+s.device.toUpperCase()+" · 3 fps recording");
+  txt("totals",rows.length.toLocaleString()+" frames · "+s.disagreements+" disagreements · "+s.suggestions.STOP+" stops");
+  txt("note","Amber marks show where the two views disagree.");
+  const start=[0,1,2,3].map(n=>rows.findIndex(r=>r.clip===n));
+  for(let k=1;k<=3;k++)$("clip").add(new Option("Clip "+k+(k===1?" · Empty":" · Rubbish"),k));
+  const track=$("events");track.width=rows.length;const line=track.getContext("2d");
+  const diff=d=>d.original!==d.corrected,turn=d=>["RIGHT","LEFT"].includes(d.side)&&d.base==="FORWARD";
+  rows.forEach((d,i)=>{line.fillStyle=diff(d)?"#ffbd52":d.frame===1?"#fff":d.action==="STOP"?"#344d66":"#389b99";line.fillRect(i,0,1,8)});
+  $("seek").max=rows.length-1;
+  function stop(){clearInterval(timer);timer=null;txt("play","Play")}
+  function go(i){index=Math.min(rows.length-1,Math.max(0,i));const d=rows[index];
+    $("seek").value=index;$("clip").value=d.clip;txt("clock",pad(Math.floor(index/180))+":"+pad(Math.floor(index/3)%60)+" / 07:50");
+    $("prev").disabled=!index;$("next").disabled=index===rows.length-1;
+    show(d);if(index===rows.length-1)stop()}
+  function play(){if(index===rows.length-1)go(0);timer=setInterval(()=>go(index+1),1000/3/Number($("speed").value));txt("play","Pause")}
+  $("play").onclick=()=>timer?stop():play();
+  $("speed").onchange=()=>{if(timer){stop();play()}};
+  $("next").onclick=()=>{stop();go(index+1)};$("prev").onclick=()=>{stop();go(index-1)};
+  $("seek").oninput=()=>{stop();go(Number($("seek").value))};
+  $("clip").onchange=()=>{stop();go(start[Number($("clip").value)])};
+  for(const [key,fn] of [["turn",turn],["diff",diff]]){
+    const ids=rows.flatMap((r,i)=>fn(r)&&(!i||rows[i-1].clip!==r.clip||!fn(rows[i-1]))?[i]:[]);
+    $(key).disabled=!ids.length;$(key).onclick=()=>{stop();go(ids.find(i=>i>index)??ids[0])}
+  }
+  $("restart").onclick=()=>{stop();go(0);play()};
+  go(location.hash==="#start"?0:start[3]+79);
+} else if(window.monitor){
+  txt("title","Pool camera monitor");txt("mode","Pi snapshots · Both models · Read only");
+  txt("note","Status applies to this preview only. No link to actuator commands.");
+  let last=0;
+  async function poll(){
+    try{
+      const r=await fetch("/status",{cache:"no-store",signal:AbortSignal.timeout(1500)});
+      if(!r.ok)throw Error("No status");
+      const d=await r.json();
+      if(!d.src){blank(d.error||"Waiting for a fresh frame");last=0}
+      else if(d.frame!==last){last=d.frame;await show(d)}
+    }catch{blank("Connection interrupted. No current suggestion.");last=0}
+    setTimeout(poll,180)
+  }
+  poll();
+} else blank("Open index.html from the extracted review folder.");
+</script></body></html>

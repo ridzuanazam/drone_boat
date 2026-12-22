@@ -1,0 +1,7 @@
+# Use your existing GPU environment first. For a fresh platform install a
+# matching torch + torchvision pair for the target before the other packages.
+torch>=2.6
+torchvision>=0.21
+numpy
+Pillow>=10
+ultralytics>=8.3

@@ -1,0 +1,3 @@
+# Local, privately transferred model files only.
+*
+!.gitignore
