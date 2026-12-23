@@ -13,7 +13,11 @@ The Sony **IMX500** inside the Raspberry Pi AI Camera contains an on-sensor NPU 
 
 Meanwhile, a small catamaran driven by LEGO Large Motors travels slowly (**~0.2–0.5 m/s**). At that speed, an **8–12 Hz** closed-loop control cycle is more than fast enough for smooth visual servoing and shoreline avoidance. Splitting perception across the two processors gives us the best of both worlds:
 - **IMX500 NPU → Model A (Trash Detection):** High-speed bounding boxes (`>=20 FPS`) directly from raw sensor output, freeing Pi 5 CPU.
-- **Pi 5 CPU → Model B (Water/Shoreline Segmentation):** Lightweight binary semantic segmentation (`water` vs. `non-water`) running via TensorFlow Lite + XNNPACK on 2–3 Cortex-A76 cores at `8–12 Hz`, leaving headroom for the FSM, Web Dashboard, and video streaming.
+- **Pi 5 CPU → Model B (Water/Shoreline Segmentation):** Lightweight binary semantic segmentation (`water` vs. `non-water`) running via **ONNX Runtime** (`water_best.onnx`, `256×256` FP32/INT8 ONNX on `CPUExecutionProvider`, 2 intra-op / 1 inter-op threads) on Cortex-A76 cores at `8–12 Hz`, leaving headroom for the FSM, Web Dashboard, and video streaming.
+
+### Dual-Domain Profiles & Linux Wi-Fi RSSI Soft Geofence (PR #2)
+- **Domain Profiles:** The PR #2 perception and navigation stack supports both **`POOL`** (`pool_vision/pool.json`) and **`LAKE`** (`pool_vision/lake.json`) calibration profiles (explicit `calibrated: true` gate required for `BOAT_AI=drive`).
+- **Soft Geofence (`-72 dBm` RSSI):** On Linux, `pi5/server.py` reads `/proc/net/wireless` (cached at `0.5 s`) to populate `wifi_rssi` for the `-72 dBm` Wi-Fi RSSI soft geofence in `Mission.step()` (biasing heading toward `home_deg` on sustained weak signal; gracefully returns `None` when unavailable, e.g. on Windows).
 
 For the full end-to-end training and deployment diagram, see `diagrams/02-ai-dataset-pipeline.drawio`.
 
@@ -45,16 +49,19 @@ For the full end-to-end training and deployment diagram, see `diagrams/02-ai-dat
 - **Why binary?** The FSM only needs to answer: *"Is the water immediately ahead and to the left/right safe to drive into?"* Binary cross-entropy / Dice loss converges cleanly with far fewer training frames than multi-class outdoor segmentation.
 
 ### Architecture, Training & Export (Google Colab / Kaggle GPU)
-- **Backbone + Head (TensorFlow / Keras):**
+- **Backbone + Head (`WaterNet`):**
   - **Primary Choice:** `MobileNetV3-Small` encoder (ImageNet pretrained) + lightweight **LR-ASPP** or compact **U-Net skip decoder** at **`256×256`** RGB input.
-  - **Alternative:** `Fast-SCNN` in Keras (~1.1M params) if faster CPU inference is needed.
+  - **Alternative:** `Fast-SCNN` (~1.1M params) if faster CPU inference is needed.
 - **Loss Function:** `0.5 * BinaryCrossentropy + 0.5 * DiceLoss` to preserve sharp shoreline boundaries even when water occupies 70–85% of the frame.
-- **Export:** `tf.lite.TFLiteConverter` → **FP16** (baseline) and **Dynamic/Full-Integer INT8** TFLite models benchmarked on Pi 5 with **XNNPACK delegate** (`num_threads=2` or `3`).
+- **Export & Deployed Runtime (`pool_vision/engine.py` → `Water`):** Exported to **ONNX** (`weights/water_best.onnx`, `256×256` **FP32** baseline and optional **INT8** quantized ONNX) and executed on Pi 5 CPU via **ONNX Runtime** (`onnxruntime`, `CPUExecutionProvider`) instead of TFLite:
+  - `SessionOptions`: `intra_op_num_threads = 2`, `inter_op_num_threads = 1`, `session.intra_op.allow_spinning = "0"`.
+  - Tensor contract: input `"rgb"` (`float32`, `(1, 3, 256, 256)` scaled to `[0, 1]`, bilinearly resized from upright `640×480` RGB); output `"logits"` (`(1, 1, 256, 256)` finite logits), thresholded at `>= 0` and nearest-neighbor resized back to a `(480, 640)` `bool` water mask.
+  - Keeps the Pi 5 runtime free of `torch` and `ultralytics` (only `numpy`, `Pillow`, `onnxruntime`, and `opencv-contrib-python-headless`).
 
 ### Target Performance Metrics
 - **Water Boundary mIoU:** $\ge 0.90$ across both lake and pool validation clips.
 - **Near-Field False-Water Rate** (misclassifying shoreline/pool wall as water in the bottom 40% of image): $< 2\%$.
-- **Pi 5 CPU Inference Time:** $\le 50\text{ ms}$ per `256×256` frame (`>= 10 Hz` end-to-end loop budget alongside FSM + MJPEG stream).
+- **Pi 5 CPU Inference Time:** $\le 50\text{ ms}$ per `256×256` frame (`ai.loop_hz >= 8` and `worst_sample_ms <= 125 ms` enforced by `PoolAutopilot` alongside FSM + MJPEG stream).
 
 ---
 
@@ -88,9 +95,10 @@ Because public datasets (like MaSTr1325 or FloW-Img) represent open seas or spec
 | **Vertical Flip** | **FORBIDDEN** | Sky/horizon must always remain at the top and intake at the bottom |
 
 ### Stage 5 — Export, Calibration & Edge Verification
-1. Train both Keras models on **Google Colab / Kaggle GPU** with early stopping on combined Lake+Pool validation metrics.
-2. Generate **INT8 calibration subset** (250 representative frames balanced 60% lake / 40% pool) for Sony MCT (`network.rpk`) and TFLite INT8 conversion.
-3. Deploy `.rpk` + `.tflite` to Pi 5 and run a **15-minute thermal/latency soak test** verifying:
-   - Combined loop rate $\ge 8\text{ Hz}$
+1. Train both models on **Google Colab / Kaggle GPU** with early stopping on combined Lake+Pool validation metrics.
+2. Generate **INT8 calibration subset** (250 representative frames balanced 60% lake / 40% pool) for Sony MCT (`network.rpk`) and optional **ONNX Runtime** INT8 quantization of `water_best.onnx`.
+3. Deploy `network.rpk` + `water_best.onnx` (plus the matching `pool_vision/pool.json` or `pool_vision/lake.json` calibration profile) to Pi 5 and run a **15-minute thermal/latency soak test** verifying:
+   - Combined loop rate $\ge 8\text{ Hz}$ (`worst_sample_ms <= 125 ms`)
    - Pi 5 CPU temperature $< 75^\circ\text{C}$ inside the electronics enclosure
+   - `/proc/net/wireless` RSSI telemetry populates the `-72 dBm` Wi-Fi soft geofence on Linux
    - Visual HUD overlay alignment on live lake & pool test clips.

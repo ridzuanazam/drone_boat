@@ -101,8 +101,8 @@ class PoolAutopilot(AutopilotController):
         if (not all(type(p[k]) in (float,int) and math.isfinite(p[k]) and p[k]>0 for k in numeric)
                 or p["home_deg"] is None or not 0<=p["home_deg"]<360 or not 5<=p["collect_s"]<=7):
             raise ValueError("Calibrate bottle, tag, home bearing and bin before using the FSM")
-        if self.drive and (p["calibrated"] is not True or p["domain"]!="POOL"):
-            raise ValueError("Drive requires a commissioned POOL profile")
+        if self.drive and (p["calibrated"] is not True or p["domain"] not in ("POOL", "LAKE")):
+            raise ValueError("Drive requires a commissioned POOL or LAKE profile")
         self.mission = Mission(p)
         self.status_text = self.fsm_state = "MANUAL"
         self.request_home = False

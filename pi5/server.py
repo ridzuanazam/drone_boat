@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import time
 from contextlib import asynccontextmanager
@@ -21,6 +22,36 @@ from .camera_recorder import CameraService, ClipRecorder
 from .ev3_client import EV3Client
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _read_wifi_rssi_dbm(path: str = "/proc/net/wireless") -> Optional[float]:
+    """Read the signal level (dBm) of the first interface in /proc/net/wireless.
+
+    Handles both negative dBm values (e.g. ``-40.``) and positive unsigned-byte
+    values > 110 (converted via ``val - 256``). Returns ``None`` cleanly when
+    the file is absent (e.g. on Windows), unreadable, or malformed.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return None
+    for line in lines[2:]:
+        if ":" not in line:
+            continue
+        fields = line.split(":", 1)[1].split()
+        if len(fields) < 3:
+            continue
+        try:
+            val = float(fields[2].rstrip("."))
+        except ValueError:
+            return None
+        if not math.isfinite(val):
+            return None
+        if val > 110:
+            val -= 256.0
+        return val
+    return None
 
 
 class StartClipRequest(BaseModel):
@@ -54,6 +85,16 @@ class BoatRuntimeState:
         self.yaw_rate = 0.0
         self.conveyor = 0
         self.conveyor_speed = 0.85
+
+        self._cached_wifi_rssi: Optional[float] = None
+        self._last_rssi_read: float = -1.0
+
+    def _get_wifi_rssi(self, now: Optional[float] = None) -> Optional[float]:
+        t = time.monotonic() if now is None else now
+        if self._last_rssi_read < 0.0 or (t - self._last_rssi_read) >= 0.5:
+            self._cached_wifi_rssi = _read_wifi_rssi_dbm()
+            self._last_rssi_read = t
+        return self._cached_wifi_rssi
 
     def register_heartbeat(self, now: Optional[float] = None) -> None:
         self.last_operator_hb = time.monotonic() if now is None else now
@@ -187,9 +228,14 @@ class BoatRuntimeState:
         self._last_auto_step = t
 
         try:
+            telemetry = dict(self.ev3_client.get_telemetry())
+            if telemetry.get("wifi_rssi") is None:
+                rssi = self._get_wifi_rssi(t)
+                if rssi is not None:
+                    telemetry["wifi_rssi"] = rssi
             cmd = self.autopilot.step(
                 frame_jpeg=self.camera.get_latest_jpeg(),
-                telemetry=self.ev3_client.get_telemetry(),
+                telemetry=telemetry,
                 dt=dt,
             )
             self.throttle = max(-1.0, min(1.0, float(cmd.throttle)))
@@ -230,7 +276,11 @@ class BoatRuntimeState:
             )
 
     def snapshot(self) -> Dict[str, Any]:
-        ev3 = self.ev3_client.get_telemetry()
+        ev3 = dict(self.ev3_client.get_telemetry())
+        if ev3.get("wifi_rssi") is None:
+            rssi = self._get_wifi_rssi()
+            if rssi is not None:
+                ev3["wifi_rssi"] = rssi
         hb_age = (time.monotonic() - self.last_operator_hb) if self.last_operator_hb > 0 else 999.0
         effective_state = (
             "E-STOP"

@@ -1,6 +1,5 @@
 """One upright 640x480 frame, one mask, one matching set of boxes. Perception only."""
 
-from io import BytesIO
 from pathlib import Path
 import json
 import cv2
@@ -139,65 +138,3 @@ class Tracker:
                 self.box = min(boxes, key=lambda b: (abs(b[0] + b[2] - 640), -b[4]))
                 self.count = 1
         return self.box
-
-
-class Vision:
-    """Optional laptop diagnostics. The Pi imports neither YOLO nor torch."""
-
-    def __init__(self, water, trash, cpu, profile):
-        self.water, self.mapping = Water(water), Mapping(profile)
-        self.device = "ONNX CPU"
-        self.detector = None
-        self.cpu = cpu
-        if trash:
-            from ultralytics import YOLO
-
-            self.detector = YOLO(str(trash))
-            if self.detector.names != {0: "trash"}:
-                raise ValueError("Expected class 0: trash")
-        self.reset()
-
-    def reset(self):
-        self.tracker = Tracker()
-
-    def analyse(self, jpeg, saved=None):
-        import base64, time
-
-        start = time.perf_counter()
-        image = Image.open(BytesIO(jpeg)).convert("RGB")
-        mask = self.water(image)
-        if self.detector:
-            result = self.detector.predict(
-                image,
-                device="cpu" if self.cpu else None,
-                conf=0.45,
-                imgsz=640,
-                verbose=False,
-            )[0]
-            boxes = [row[:5] for row in result.boxes.data.tolist()]
-        else:
-            b = saved["target_xyxy_conf"]
-            boxes = [b] if b else []
-        m = self.mapping.measure(mask, boxes)
-        box = self.tracker.update(m["valid"])
-        checks = m["checks"]
-        _, kind, ratio = next(
-            (c for c in checks if c[0] == box),
-            checks[0] if checks else (None, "none", 0),
-        )
-        buf = BytesIO()
-        Image.fromarray(mask & self.mapping.roi).save(buf, format="PNG")
-        return dict(
-            action="TARGET" if self.tracker.count >= 3 else "OBSERVE",
-            reason="Perception only; no steering prediction",
-            contact=kind,
-            corridor=round(100 * ratio, 1),
-            box=box,
-            zones=[round(100 * v, 2) for v in m["zones"]],
-            emergency=100 * m["emergency"],
-            canopy=100 * m["canopy"],
-            streak=self.tracker.count,
-            rejected=len(boxes) - len(m["valid"]),
-            mask=base64.b64encode(buf.getvalue()).decode("ascii"),
-            ms=round((time.perf_counter() - start) * 1000, 2),
-        )

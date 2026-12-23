@@ -17,40 +17,28 @@ including during shadow testing. Do not use around swimmers.
   RETURN_HOME uses a calibrated fallback heading and AprilTag 36h11 ID 0, not GPS.
   DOCK_WAIT at estimated 1.5 m or timeout. If tag lost after lock, hold. No shore
   relaxation. A fixed heading can miss the dock; keep manual recovery available.
-  RSSI bias only works if wifi_rssi is supplied; original EV3 does not provide it.
-  No EV3 daemon, ports, wiring or firmware changes.
+  On Linux, `pi5/server.py` reads the first wireless interface signal level from
+  `/proc/net/wireless` (cached for 0.5 s) via `_read_wifi_rssi_dbm()` and attaches
+  it as `telemetry["wifi_rssi"]` when not already provided by EV3 telemetry. That
+  feeds the -72 dBm weak-signal soft geofence bias in `Mission.step()` (clears at
+  >= -66 dBm). On Windows or when the file is absent/malformed it cleanly returns
+  `None`. No EV3 daemon, ports, wiring or firmware changes.
 * Camera work is off the web loop. Missing tensors do not mean an empty scene.
   Faults in onboard AUTO latch a stop. Inspect and reset in MANUAL. Operator
   heartbeat still required; no remote command API added.
 
 ## Offline Windows or Linux
-From repo root in a clean Python 3.12 environment:
+From repo root in a clean Python 3.12+ environment:
     python -m pip install -r pool_vision/requirements.txt pytest
     python -m pytest -q tests/test_pool_vision.py
-Optional laptop diagnostics need ultralytics plus a trusted one-class detector:
-    python pool_vision/replay.py --raw PATH_TO_RAW_ZIP --water weights/water_best.onnx --trash weights/trash_detector.pt --profile pool_vision/pool.json --open
-    python pool_vision/live.py --pi http://PI_HOST:8000 --water weights/water_best.onnx --trash weights/trash_detector.pt
-The raw ZIP needs a metadata.json per clip and numbered JPEGs beside it, with
-a common capture_fps and matching domain. --saved can replace --trash only for
-matching candidate tracks in identical sorted clip order. Replay is perception,
-not closed-loop driving. Supply --raw, --profile and separate weights for future
-lake data. Drive is restricted to a commissioned POOL profile.
-
-## Re-export only if needed
-Desktop WaterNet export requires matched torch, torchvision, onnx and onnxruntime.
-Provide extracted JPGs and a new destination.
-    python pool_vision/export_water.py weights/water_best.pt PATH_TO_JPG_ROOT NEW.onnx
-
-YOLO11n IMX: dedicated Linux x86-64, Python 3.12, Java 21. Use representative
-pool training images and reserve independent clips for evaluation. The low-memory
-export uses up to 32 evenly spaced images, 320x320 network input. Revalidate
-small-object recall after conversion. This is not the full mixed-domain calibration.
-    python3 -m venv .venv-imx
-    source .venv-imx/bin/activate
-    python -m pip install -U pip
-    python -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cpu
-    python -m pip install ultralytics==8.4.253 model-compression-toolkit==2.5.1 'edge-mdt-cl>=1.1.0' 'edge-mdt-tpc>=1.2.0' 'pydantic<2.12' 'imx500-converter[pt]==3.19.2' 'pulp<4' 'numpy<2.4' onnxruntime-extensions onnx onnxruntime
-    MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_ARENA_MAX=1 JAVA_TOOL_OPTIONS=-Xmx1400m OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python pool_vision/export_trash.py weights/trash_detector.pt PATH_TO_POOL_IMAGES ../trash_imx
+Profiles are stored alongside this file:
+* `pool_vision/pool.json` (`"domain": "POOL"`, `"calibrated": false`)
+* `pool_vision/lake.json` (`"domain": "LAKE"`, `"calibrated": false`)
+`BOAT_AI=drive` accepts either a commissioned `POOL` or `LAKE` profile once
+`calibrated` is set to `true` and all geometric/bin/tag fields are populated.
+`pool_vision/engine.py` contains only the Pi runtime primitives (`Water`,
+`Mapping`, `overlap`, `Tracker`); laptop-only replay/live/export scripts were
+removed from this folder.
 
 ## On the teammate's Pi 5
 Stop other camera applications. Use the team's working 64-bit Raspberry Pi OS with
@@ -62,7 +50,7 @@ with --system-site-packages. Avoid mixing multiple OpenCV wheels. Copy packerOut
     test -s weights/imx-pool/network.rpk
     export IMX500_RPK_PATH="$PWD/weights/imx-pool/network.rpk"
     export WATER_ONNX="$PWD/weights/water_best.onnx"
-    cp -n pool_vision/pool.json weights/pool-local.json
+    cp -n pool_vision/pool.json weights/pool-local.json   # or pool_vision/lake.json
     export BOAT_PROFILE="$PWD/weights/pool-local.json"
     nano "$BOAT_PROFILE"
 Set camera_boxes_rotate_180 to false for the first bench inspection. Leave
