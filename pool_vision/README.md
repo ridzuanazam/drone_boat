@@ -1,72 +1,95 @@
-# Pool vision: camera preview only
+# WASTE-AI | Pi 5 pool integration candidate
 
-This separate process reads the Pi camera server. It does not load the boat's
-autopilot, command the EV3, move motors or operate the conveyor. A standby
-indicator on the boat dashboard is expected when no controller is attached.
-Keep actuator power disconnected during the preview. Do not enable AUTO.
+Bench only until checked on the boat. BOAT_AI defaults to off (original standby).
+Keep motors physically disconnected for initial checks. MANUAL controls remain live,
+including during shadow testing. Do not use around swimmers.
 
-## 1. Install the private files
+## Changes
+* One IMX500 result paired with each upright 640x480 JPEG and one WaterNet 256x256
+  FP32 ONNX CPU pass. No mirrors. No laptop inference or torch required by Pi AUTO.
+* Raw AND smoothed centre water >=82% before positive thrust. Require confidence
+  >=0.45, live bottom-centre water, calibrated width and >=75% water in the path
+  corridor. Hull exclusions count against clearance. ROI coordinates are in pixels.
+* SEARCH -> APPROACH after three matches. COLLECT uses belt feedback and requires
+  bow clearance; BIN_ACCOUNTING is instantaneous. Counts estimate volume; they
+  survive mode switches but NOT a process restart. Empty Bin only while stopped.
+* AVOID_SHORE preempts pursuit. Gyro turn and water clearance required for exit.
+  RETURN_HOME uses a calibrated fallback heading and AprilTag 36h11 ID 0, not GPS.
+  DOCK_WAIT at estimated 1.5 m or timeout. If tag lost after lock, hold. No shore
+  relaxation. A fixed heading can miss the dock; keep manual recovery available.
+  RSSI bias only works if wifi_rssi is supplied; original EV3 does not provide it.
+  No EV3 daemon, ports, wiring or firmware changes.
+* Camera work is off the web loop. Missing tensors do not mean an empty scene.
+  Faults in onboard AUTO latch a stop. Inspect and reset in MANUAL. Operator
+  heartbeat still required; no remote command API added.
 
-Use the team's trusted WASTE_AI_Models.zip. Do not upload it to GitHub.
-Extract it in the repository root only if no existing files would be replaced.
-The weights folder belongs next to pool_vision and pi5:
+## Offline Windows or Linux
+From repo root in a clean Python 3.12 environment:
+    python -m pip install -r pool_vision/requirements.txt pytest
+    python -m pytest -q tests/test_pool_vision.py
+Optional laptop diagnostics need ultralytics plus a trusted one-class detector:
+    python pool_vision/replay.py --raw PATH_TO_RAW_ZIP --water weights/water_best.onnx --trash weights/trash_detector.pt --profile pool_vision/pool.json --open
+    python pool_vision/live.py --pi http://PI_HOST:8000 --water weights/water_best.onnx --trash weights/trash_detector.pt
+The raw ZIP needs a metadata.json per clip and numbered JPEGs beside it, with
+a common capture_fps and matching domain. --saved can replace --trash only for
+matching candidate tracks in identical sorted clip order. Replay is perception,
+not closed-loop driving. Supply --raw, --profile and separate weights for future
+lake data. Drive is restricted to a commissioned POOL profile.
 
-- weights/trash_detector.pt: trained YOLO11n detector, one class named trash
-- weights/water_best.pt: pool fine-tuned WaterNet state dictionary
-- weights/SHA256SUMS: verify the files after transfer
+## Re-export only if needed
+Desktop WaterNet export requires matched torch, torchvision, onnx and onnxruntime.
+Provide extracted JPGs and a new destination.
+    python pool_vision/export_water.py weights/water_best.pt PATH_TO_JPG_ROOT NEW.onnx
 
-Check the archive hash against the one supplied by the sender. On Linux:
-`sha256sum /path/to/WASTE_AI_Models.zip`. On Windows:
-`Get-FileHash .\WASTE_AI_Models.zip`. From the root after extraction on Linux:
-`sha256sum -c weights/SHA256SUMS`. Never load untrusted PyTorch files.
-These are host-side checkpoints, not IMX500 RPK files. Do not point
-IMX500_RPK_PATH at either checkpoint.
+YOLO11n IMX: dedicated Linux x86-64, Python 3.12, Java 21. Use representative
+pool training images and reserve independent clips for evaluation. The low-memory
+export uses up to 32 evenly spaced images, 320x320 network input. Revalidate
+small-object recall after conversion. This is not the full mixed-domain calibration.
+    python3 -m venv .venv-imx
+    source .venv-imx/bin/activate
+    python -m pip install -U pip
+    python -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cpu
+    python -m pip install ultralytics==8.4.253 model-compression-toolkit==2.5.1 'edge-mdt-cl>=1.1.0' 'edge-mdt-tpc>=1.2.0' 'pydantic<2.12' 'imx500-converter[pt]==3.19.2' 'pulp<4' 'numpy<2.4' onnxruntime-extensions onnx onnxruntime
+    MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_ARENA_MAX=1 JAVA_TOOL_OPTIONS=-Xmx1400m OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python pool_vision/export_trash.py weights/trash_detector.pt PATH_TO_POOL_IMAGES ../trash_imx
 
-## 2. Start the viewer from the repository root
+## On the teammate's Pi 5
+Stop other camera applications. Use the team's working 64-bit Raspberry Pi OS with
+Picamera2, imx500-all and existing server dependencies in a separate environment
+with --system-site-packages. Avoid mixing multiple OpenCV wheels. Copy packerOut.zip
+(intact), labels.txt and water_best.onnx privately into weights/. Use a new output folder:
+    python -m pip install -r pool_vision/requirements.txt
+    imx500-package -i weights/packerOut.zip -o weights/imx-pool
+    test -s weights/imx-pool/network.rpk
+    export IMX500_RPK_PATH="$PWD/weights/imx-pool/network.rpk"
+    export WATER_ONNX="$PWD/weights/water_best.onnx"
+    cp -n pool_vision/pool.json weights/pool-local.json
+    export BOAT_PROFILE="$PWD/weights/pool-local.json"
+    nano "$BOAT_PROFILE"
+Set camera_boxes_rotate_180 to false for the first bench inspection. Leave
+calibrated false. Run without motor power; this does not start an EV3 client:
+    python -m pi5.bench_vision
+Inspect pool_vision/runs/bench_*/timing.json and images. Test left/right and
+near/far positions. Green = passed; orange = filtered. If boxes are exactly
+inverted, toggle camera_boxes_rotate_180 and repeat. Stop if boxes are missing
+or misaligned. Confirm the target is detected, not just that timing passes.
 
-Use a separate Python environment. Leave the Pi server environment unchanged.
-Start with a laptop running Python 3.12. Install while internet is available.
-For a working GPU environment, use its Python instead of creating a new one.
-Use compatible PyTorch and torchvision builds for the platform.
+Measure intake position and unobstructed polygons (including emergency band),
+corridor half-width, max mouth width by image row, ref_500ml_px (box area at
+intake), actual bin capacity, tag_edge_m, fx_px and gyro home_deg. For a front-on
+tag, fx_px = observed pixel width * measured range / tag_edge_m. Check several
+distances. Verify yaw direction, conveyor RPM sign and steering with the team.
+Do not fill missing measurements with guesses.
 
-Windows PowerShell (example Pi address; replace with the working dashboard URL):
+Only after calibration, with EV3 telemetry present and propulsion isolated,
+use the existing server launch with BOAT_AI=shadow, one worker and operator
+heartbeat. Select AUTO and check /api/health: ai.loop_hz >=8 under load,
+worst_sample_ms <=125, no missed samples, expected FSM, cmd outputs zero.
+Check E-stop, manual override, lost links, stale frames, dock and wall behaviour.
+Shadow suppresses autonomous commands, NOT manual controls. Real pickup requires
+separate supervised commissioning. BOAT_AI=drive and calibrated=true are explicit
+gates; do not enable them without team review and physical validation. Unset
+BOAT_AI and IMX500_RPK_PATH and restart to return to standard manual setup.
 
-    py -3.12 -m venv pool_vision\.venv
-    $py = ".\pool_vision\.venv\Scripts\python.exe"
-    & $py -m pip install -r pool_vision\requirements.txt
-    & $py pool_vision\live.py --pi http://192.168.50.1:8000
-
-On the Pi 5 itself (optional CPU trial, not benchmarked), with a compatible
-64-bit Python and the existing camera server already at port 8000:
-
-    python3 -m venv pool_vision/.venv
-    pool_vision/.venv/bin/python -m pip install -r pool_vision/requirements.txt
-    curl -fsS http://127.0.0.1:8000/api/health
-    pool_vision/.venv/bin/python pool_vision/live.py --pi http://127.0.0.1:8000 --cpu
-
-Use the actual port. If using a headless Pi, open an SSH tunnel on the laptop:
-`ssh -N -L 8777:127.0.0.1:8777 USER@PI_IP`. Replace USER and PI_IP.
-Open http://127.0.0.1:8777/ on the viewer host or the laptop with the tunnel.
-Ctrl+C stops the preview. No training recordings are needed for live.py.
-
-## 3. Check the camera connection
-
-GET /api/health must return camera.ready=true, no camera error and a fresh
-frame_age_s. GET /api/snapshot must supply changing upright 640 x 480 JPEGs
-from the original camera mount. Timing includes frame age, transport and
-inference: results at least one second old expire. If CPU inference cannot
-keep up, run on the laptop instead. Do not relax the freshness check.
-
-The two views come from the same image. Disagreement produces a STOP label
-in the viewer only. Water coverage is not distance. The recorded test did
-not demonstrate three consecutive side-target confirmations.
-
-## Optional offline replay
-
-Only replay.py requires the team's original three-clip raw.zip recording.
-Use the same environment and run from the root:
-
-    python pool_vision/replay.py --raw /path/to/raw.zip --open
-
-Both scripts accept --trash and --water for different model paths. Replay
-outputs under pool_vision/runs include photos. Keep them private.
+References: 01-AI-AND-DATASET-PIPELINE.md, 02-FSM-CONTROL-SPEC.md, 03-PHASED-WORKFLOW-ROADMAP.md
+https://docs.ultralytics.com/integrations/sony-imx500/
+https://www.raspberrypi.com/documentation/accessories/ai-camera.html

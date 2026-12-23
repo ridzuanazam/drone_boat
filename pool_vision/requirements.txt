@@ -1,7 +1,5 @@
-# Use your existing GPU environment first. For a fresh platform install a
-# matching torch + torchvision pair for the target before the other packages.
-torch>=2.6
-torchvision>=0.21
-numpy
+# Pi runtime (Picamera2 is installed by the OS).
+numpy>=1.24
 Pillow>=10
-ultralytics>=8.3
+onnxruntime>=1.17
+opencv-contrib-python-headless>=4.8,<5.2

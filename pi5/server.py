@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config
-from .autopilot import AutopilotController, StandbyAutopilot
+from .autopilot import AutopilotController, PoolAutopilot, StandbyAutopilot
 from .camera_recorder import CameraService, ClipRecorder
 from .ev3_client import EV3Client
 
@@ -100,16 +101,33 @@ class BoatRuntimeState:
 
         if action == "reset_estop":
             self.estop_latched = False
+            self.auto_error = None
             self.watchdog_halted = False
             self._set_mode("MANUAL", clear_actuators=True)
             self._push_to_ev3()
             return
+
+        if isinstance(self.autopilot, PoolAutopilot):
+            if action == "empty_bin" and self.mode == "MANUAL" and not any(
+                (self.throttle, self.yaw_rate, self.conveyor)
+            ):
+                self.autopilot.mission.empty()
+                return
+            if action == "return_home" and self.mode == "AUTO":
+                self.autopilot.request_home = True
+                return
+            if action == "zero_gyro" and self.mode == "AUTO":
+                return
 
         if action == "zero_gyro":
             self.ev3_client.set_command(gyro_reset=True)
             return
 
         requested_mode = data.get("mode")
+        if requested_mode == "AUTO" and any(
+            abs(float(data.get(key, 0))) > 0.01 for key in ("throttle", "yaw_rate", "conveyor")
+        ):
+            requested_mode = "MANUAL"
         if requested_mode == "AUTO":
             self._set_mode("AUTO")
             self._push_to_ev3()
@@ -125,7 +143,7 @@ class BoatRuntimeState:
                 or ("conveyor" in data and int(data["conveyor"]) != 0)
             )
             if has_manual_override:
-                self._set_mode("MANUAL", clear_actuators=False)
+                self._set_mode("MANUAL", clear_actuators=True)
 
         if self.mode == "MANUAL":
             if "conveyor" in data and not self.estop_latched:
@@ -149,6 +167,8 @@ class BoatRuntimeState:
             if not self.watchdog_halted:
                 self.watchdog_halted = True
             if self.mode == "AUTO":
+                if isinstance(self.autopilot, PoolAutopilot):
+                    self.estop_latched = True
                 self._set_mode("MANUAL", clear_actuators=True)
             self.throttle = 0.0
             self.yaw_rate = 0.0
@@ -178,10 +198,17 @@ class BoatRuntimeState:
             self.conveyor_speed = max(0.20, min(1.0, float(cmd.conveyor_speed)))
             self.autopilot.fsm_state = cmd.fsm_state
             self.autopilot.status_text = cmd.status_text
+            if isinstance(self.autopilot, PoolAutopilot):
+                self.ev3_client.renew_autonomy()
             self._push_to_ev3()
         except Exception as exc:
+            if isinstance(self.autopilot, PoolAutopilot):
+                self.estop_latched = True
             self.auto_error = f"Autopilot error: {exc}"
             self._set_mode("MANUAL", clear_actuators=True)
+            if isinstance(self.autopilot, PoolAutopilot):
+                self.autopilot.fsm_state = "FAIL_SAFE_HALT"
+                self.autopilot.status_text = self.auto_error
             self._push_to_ev3()
 
     def _push_to_ev3(self) -> None:
@@ -262,6 +289,14 @@ def create_app(
 
     ev3_client = EV3Client(host=host, port=port)
     cam_service = camera if camera is not None else CameraService()
+    deployment = os.getenv("BOAT_AI", "off")
+    vision = None
+    if autopilot is None and deployment != "off":
+        from .vision import Perception
+        if not config.IMX500_RPK_PATH or (config.FRAME_WIDTH,config.FRAME_HEIGHT) != (640,480):
+            raise ValueError("Need IMX500_RPK_PATH and upright 640x480 stream")
+        vision = Perception(cam_service, os.environ["WATER_ONNX"], os.environ["BOAT_PROFILE"])
+        autopilot = PoolAutopilot(vision, deployment)
     recorder = ClipRecorder(
         camera=cam_service,
         datasets_dir=datasets_dir or config.DATASETS_DIR,
@@ -289,11 +324,14 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI):
-        ev3_client.start()
         cam_service.start()
+        ev3_client.start()
+        if vision:
+            vision.thread.start()
 
         async def _watchdog_and_broadcast() -> None:
             while True:
+                tick = time.monotonic()
                 runtime.evaluate_watchdog()
                 runtime.step_autopilot()
                 if clients:
@@ -301,12 +339,12 @@ def create_app(
                     dead = []
                     for ws in list(clients):
                         try:
-                            await ws.send_text(msg)
+                            await asyncio.wait_for(ws.send_text(msg),timeout=.05)
                         except Exception:
                             dead.append(ws)
                     for ws in dead:
                         clients.discard(ws)
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(max(0.,tick+.1-time.monotonic()))
 
         task = asyncio.create_task(_watchdog_and_broadcast())
         app_instance.state.runtime = runtime
@@ -318,6 +356,11 @@ def create_app(
                 await task
             except asyncio.CancelledError:
                 pass
+            runtime.estop_latched = True
+            runtime._push_to_ev3()
+            if vision:
+                vision.stop.set()
+                vision.thread.join(timeout=1.)
             recorder.stop_clip()
             cam_service.stop()
             ev3_client.stop()

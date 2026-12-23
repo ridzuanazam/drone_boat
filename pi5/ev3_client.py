@@ -35,6 +35,7 @@ class EV3Client:
             "conveyor_speed": 0.85,
             "gyro_reset": False,
         }
+        self._auto_until = None
         self._last_rx_time: float = 0.0
         self._telemetry: Dict[str, Any] = {
             "seq_ack": 0,
@@ -115,6 +116,11 @@ class EV3Client:
         if changed:
             self._wakeup.set()
 
+    def renew_autonomy(self):
+        # Only a successful control tick can renew motion.
+        with self._lock:
+            self._auto_until = time.monotonic() + .125
+
     def get_telemetry(self) -> Dict[str, Any]:
         with self._lock:
             snap = dict(self._telemetry)
@@ -134,6 +140,8 @@ class EV3Client:
                     "seq": self._seq,
                     **self._cmd,
                 }
+                if pkt["mode"] == "AUTO" and self._auto_until is not None and tick_start > self._auto_until:
+                    pkt.update(mode="HALT", throttle=0., yaw_rate=0., conveyor=0)
                 self._cmd["gyro_reset"] = False
 
             if self._sock is not None:

@@ -11,7 +11,7 @@ from threading import Event, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 import webbrowser
-from engine import Vision
+from engine import Vision, DEFAULT
 from replay import APP, ROOT, WEIGHTS, FIELDS, logrow
 
 MAX_AGE = 1.0
@@ -111,14 +111,15 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--pi",required=True,help="Existing boat dashboard base URL, including port")
     p.add_argument("--trash",type=Path,default=WEIGHTS/"trash_detector.pt")
-    p.add_argument("--water",type=Path,default=WEIGHTS/"water_best.pt")
+    p.add_argument("--water",type=Path,default=WEIGHTS/"water_best.onnx")
     p.add_argument("--cpu",action="store_true")
+    p.add_argument("--profile",type=Path,default=DEFAULT)
     args=p.parse_args()
     url=urlsplit(args.pi)
     if (url.scheme not in ("http","https") or not url.hostname or url.username is not None
             or url.path not in ("","/") or url.query or url.fragment):
         p.error("Supply your boat dashboard base URL only.")
-    engine=Vision(args.water,args.trash,args.cpu)
+    engine=Vision(args.water,args.trash,args.cpu,args.profile)
     out=ROOT/"runs"/datetime.now().strftime("camera_%Y%m%d_%H%M%S_%f")
     out.mkdir(parents=True)
     stop=Event()

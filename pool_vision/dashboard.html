@@ -23,22 +23,22 @@ button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:defau
 @media(max-width:890px){main{padding:12px}section{grid-template-columns:1fr}aside{gap:12px}h1{font-size:22px}.controls{margin-top:12px}.tag{font-size:10px}}
 </style></head><body><main>
 <header><strong><svg width="32" height="30" viewBox="0 0 32 30" fill="none" stroke="#52e1ce" stroke-width="2.7"><path d="M2 8L16 2L30 8L16 14Z M2 15L16 21L30 15 M2 22L16 28L30 22"/></svg>WASTE-AI</strong><span class="tag">Observation only · No motor output</span></header>
-<div class="row"><div><h1 id="title">Swimming pool replay</h1><p id="mode">Loading review…</p></div><label><input type="checkbox" id="layer" checked> Show segmentation &amp; target</label></div>
+<div class="row"><div><h1 id="title">Vision replay</h1><p id="mode">Loading review…</p></div><label><input type="checkbox" id="layer" checked> Show segmentation &amp; target</label></div>
 <section><figure><canvas id="view" width="640" height="480"></canvas><span id="frame" class="onimg">Waiting for image</span></figure>
-<aside><div><small>Suggested action</small><h2 id="action">WAITING</h2><p id="reason">No decision available.</p></div><hr>
+<aside><div><small>Observation</small><h2 id="action">WAITING</h2><p id="reason">No decision available.</p></div><hr>
 <div><small>Predicted water coverage</small><div id="bars"></div>
-<div class="line"><span>Near centre</span><b id="near">—</b><span>Far centre</span><b id="far">—</b></div></div><hr>
-<div><small>Decision comparison</small>
-<div class="line"><span>Original view</span><b id="orig">—</b></div>
-<div class="line"><span>Mirrored, mapped back</span><b id="back">—</b></div>
+<div class="line"><span>Emergency water</span><b id="near">—</b><span>Canopy blocked</span><b id="far">—</b></div></div><hr>
+<div><small>Mask checks</small>
+<div class="line"><span>Filter</span><b id="orig">—</b></div>
+<div class="line"><span>Corridor water</span><b id="back">—</b></div>
 <div class="line"><span>Selected target</span><b id="target">—</b></div>
-<div class="line"><span>Turn confirmation</span><b id="streak">—</b></div>
+<div class="line"><span>Target frames</span><b id="streak">—</b></div>
 <div class="line"><span>Processing time</span><b id="ms">—</b></div></div></aside></section>
 <div class="controls" id="controls" hidden>
 <div class="tools"><div class="group">
 <button id="play">Play</button><button id="restart">From start</button><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
 <select id="clip" aria-label="Clip"></select><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
-<div class="group"><button id="turn">Next alignment request</button><button id="diff">Next disagreement</button></div></div>
+<div class="group"><button id="turn">Next confirmed target</button><button id="diff">Next rejection</button></div></div>
 <canvas id="events" height="8" aria-hidden="true"></canvas><input type="range" min="0" value="0" id="seek" aria-label="Replay timeline">
 <div class="line"><output id="clock"></output><span id="totals"></span></div></div>
 <footer><span>Cyan: predicted water, not measured distance. Yellow: selected target.</span><span id="note"></span></footer>
@@ -66,8 +66,7 @@ function paint(){
   }
   pen.putImageData(pixels,0,0);ctx.drawImage(surface,0,0);
   ctx.save();ctx.strokeStyle="#ffffffe0";ctx.setLineDash([5,5]);ctx.lineWidth=1.3;
-  ctx.beginPath();for(const x of [214,427]){ctx.moveTo(x,190);ctx.lineTo(x,400)}
-  ctx.moveTo(0,190);ctx.lineTo(640,190);ctx.moveTo(230,270);ctx.lineTo(430,270);ctx.stroke();ctx.restore();
+  ctx.restore();
   if(d.box){
     const [l,t,r,b,c]=d.box;ctx.strokeStyle="#ffd05e";ctx.lineWidth=2;ctx.strokeRect(l,t,r-l,b-t);
     const xx=Math.min(l,544),yy=Math.max(t-23,0);ctx.fillStyle="#081522";ctx.fillRect(xx,yy,96,22);
@@ -82,31 +81,31 @@ async function show(d){
   if(id!==seq)return;
   active={d,img,mask};paint();
   txt("frame",d.clip?"Clip "+d.clip+"   /   Frame "+d.frame:"Snapshot "+d.frame);
-  txt("action",d.action);$("action").classList.toggle("gold",d.action==="STOP");
-  txt("reason",d.reason);txt("orig",d.original);txt("back",d.corrected);
+  txt("action",d.action);$("action").classList.toggle("gold",d.action==="OBSERVE");
+  txt("reason",d.reason);txt("orig",d.contact);txt("back",percent(d.corridor));
   txt("target",d.box?d.side+" · "+Math.round(100*d.box[4])+"%":"None");
-  txt("streak",d.streak+" / 3");txt("ms",d.ms.toFixed(1)+" ms");
-  txt("near",percent(d.near));txt("far",percent(d.far));
+  txt("streak",d.streak);txt("ms",d.ms.toFixed(1)+" ms");
+  txt("near",percent(d.emergency));txt("far",percent(d.canopy));
   d.zones.forEach((v,i)=>{txt("v"+i,percent(v));$("bar"+i).style.width=percent(v)});
 }
 const pad=n=>String(n).padStart(2,"0");
 if(window.recording){
   const {rows,summary:s}=window.recording;let index=0,timer=null;
-  $("controls").hidden=false;txt("mode",s.mode+" · "+s.device.toUpperCase()+" · 3 fps recording");
-  txt("totals",rows.length.toLocaleString()+" frames · "+s.disagreements+" disagreements · "+s.suggestions.STOP+" stops");
-  txt("note","Amber marks show where the two views disagree.");
-  const start=[0,1,2,3].map(n=>rows.findIndex(r=>r.clip===n));
-  for(let k=1;k<=3;k++)$("clip").add(new Option("Clip "+k+(k===1?" · Empty":" · Rubbish"),k));
+  $("controls").hidden=false;txt("mode",s.mode+" · "+s.device.toUpperCase()+" · " + s.fps + " fps recording");
+  txt("totals",rows.length.toLocaleString()+" frames · "+s.rejected+" rejected boxes");
+  txt("note","Amber marks show filtered candidates.");
+  const start=[-1];
+  rows.forEach((r,i)=>{if(r.frame===1){start.push(i);$("clip").add(new Option("Clip "+r.clip,r.clip))}});
   const track=$("events");track.width=rows.length;const line=track.getContext("2d");
-  const diff=d=>d.original!==d.corrected,turn=d=>["RIGHT","LEFT"].includes(d.side)&&d.base==="FORWARD";
-  rows.forEach((d,i)=>{line.fillStyle=diff(d)?"#ffbd52":d.frame===1?"#fff":d.action==="STOP"?"#344d66":"#389b99";line.fillRect(i,0,1,8)});
+  const diff=d=>d.rejected>0,turn=d=>d.action==="TARGET";
+  rows.forEach((d,i)=>{line.fillStyle=diff(d)?"#ffbd52":d.frame===1?"#fff":d.action==="OBSERVE"?"#344d66":"#389b99";line.fillRect(i,0,1,8)});
   $("seek").max=rows.length-1;
   function stop(){clearInterval(timer);timer=null;txt("play","Play")}
   function go(i){index=Math.min(rows.length-1,Math.max(0,i));const d=rows[index];
-    $("seek").value=index;$("clip").value=d.clip;txt("clock",pad(Math.floor(index/180))+":"+pad(Math.floor(index/3)%60)+" / 07:50");
+    $("seek").value=index;$("clip").value=d.clip;txt("clock",(index/s.fps).toFixed(1)+" s");
     $("prev").disabled=!index;$("next").disabled=index===rows.length-1;
     show(d);if(index===rows.length-1)stop()}
-  function play(){if(index===rows.length-1)go(0);timer=setInterval(()=>go(index+1),1000/3/Number($("speed").value));txt("play","Pause")}
+  function play(){if(index===rows.length-1)go(0);timer=setInterval(()=>go(index+1),1000/s.fps/Number($("speed").value));txt("play","Pause")}
   $("play").onclick=()=>timer?stop():play();
   $("speed").onchange=()=>{if(timer){stop();play()}};
   $("next").onclick=()=>{stop();go(index+1)};$("prev").onclick=()=>{stop();go(index-1)};
@@ -117,9 +116,9 @@ if(window.recording){
     $(key).disabled=!ids.length;$(key).onclick=()=>{stop();go(ids.find(i=>i>index)??ids[0])}
   }
   $("restart").onclick=()=>{stop();go(0);play()};
-  go(location.hash==="#start"?0:start[3]+79);
+  go(0);
 } else if(window.monitor){
-  txt("title","Pool camera monitor");txt("mode","Pi snapshots · Both models · Read only");
+  txt("title","Camera monitor");txt("mode","Pi snapshots · Both models · Read only");
   txt("note","Status applies to this preview only. No link to actuator commands.");
   let last=0;
   async function poll(){

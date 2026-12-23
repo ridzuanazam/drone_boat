@@ -243,6 +243,20 @@ class CameraService:
         with self._lock:
             return self._latest_jpeg
 
+    def ai_sample(self):
+        """Read matching JPEG and IMX results from one capture request."""
+        with self._lock:
+            if self._last_error or not self._latest_jpeg:
+                return None
+            return (self._latest_jpeg, self._latest_outputs, self._latest_metadata,
+                    self._latest_frame_time)
+
+    def project_detection(self, coords, metadata):
+        return self._imx500.convert_inference_coords(coords, metadata, self._picam2)
+
+    def ai_input_size(self):
+        return self._imx500.get_input_size()
+
     def get_latest_metadata(self) -> Dict[str, Any]:
         with self._lock:
             return dict(self._latest_metadata)

@@ -117,6 +117,11 @@
         : "MANUAL active \u2014 click to switch to AUTO (AI)");
 
     const ai = t.ai || {};
+    document.getElementById("ai-home").hidden = !ai.deployment || !isAuto;
+    document.getElementById("ai-empty").hidden = !ai.deployment || isAuto;
+    document.getElementById("ai-info").textContent = ai.deployment ?
+      [ai.deployment,ai.vision_error || ai.status_text,ai.item_count+" items",
+       ai.fill_pct+"% full",ai.loop_hz+" Hz"].join(" · ") : "";
     if (isAuto) {
       aiBadge.hidden = false;
       aiBadge.textContent = ai.model_loaded
@@ -513,6 +518,10 @@
   });
 
   btnResetEstop.addEventListener("click", () => sendWs({ action: "reset_estop" }));
+  document.getElementById("ai-home").onclick = () => sendWs({action:"return_home"});
+  document.getElementById("ai-empty").onclick = () => {
+    if (confirm("Basket physically empty?")) sendWs({action:"empty_bin"});
+  };
   btnZeroGyro.addEventListener("click", () => sendWs({ action: "zero_gyro" }));
 
   // Top-Right Slide-Over Settings Drawer (Modern Web Guidance scroll-snap + IntersectionObserver)
